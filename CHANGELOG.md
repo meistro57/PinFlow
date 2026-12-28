@@ -8,8 +8,18 @@ All notable changes. The version lives in `js/version.js`.
 - Version 2 format engine: pure validation, v1 migration, geometry transforms and fabrication blockers for the catalog work.
 - Version 2 tables open, save, draw, edit, reload and export in the app, with source pickers, per-part dimension overrides, format-aware start over, and an explicit Upgrade to v2 button that downloads a v1 backup first (#6).
 - The virtual bench and MPF export work on version 2 tables; unsupported part types block export and name the affected parts (#6).
+- Parts catalog in the version 2 Parts tab: searchable categories with to-scale footprint thumbnails, click or drag to add, one-per-table limits for plunger and trough, multi-select with Shift-click and a drag box, group move, duplicate, mirror, rotation by handle or typed value, snap steps from 1" to 1/16", arrow-key nudging, cleanup of rules/switches/unused profiles on remove, and one-step undo (#6).
+- Removing a catalog part also removes its scoring rules, starting switches and any catalog profile nothing else uses (#6).
+
+### Changed
+- Save status and the Issues link are visible in the header at 1280 px and wider for both v1 and v2 tables.
+- Version 1 tables keep the Add bumper button and show a note that the catalog needs an upgrade (#6).
 
 ### Fixed
+- The parts-unverified legend no longer touches the drawing title at any machine name length.
+- A part with no placement says "not on playfield"; "Position unknown" is reserved for a placed part missing x or y.
+- Dragged and clamped positions land on a 1/16" step inside the board, and the stored value always matches the shown value.
+- Left and right flipper labels sit on the same side of their parts.
 - Version 2 validation checks footprints, holes and cutouts exactly against polygon board outlines, including narrow notches (#6).
 
 ## [0.1.1] - 2026-12-28

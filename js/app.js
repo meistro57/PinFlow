@@ -5,6 +5,11 @@ import { MAX_PLAYFIELD_IN } from './domain/machine.js';
 import { validateProject, switchListProject, isV2 } from './domain/project.js';
 import { migrateV1 } from './domain/v2/migrate.js';
 import { boardExtents, footprintOffsetBounds, measureValue, resolvePart, resolveProfile } from './domain/v2/geometry.js';
+import {
+  SNAP_STEPS, DEFAULT_SNAP, addCatalogPart, removeParts, duplicateParts, mirrorParts,
+  rotateParts, setPartRotation, clampGroupDelta, moveParts, catalogItemBlockReason, snapClamp, snapTo,
+} from './domain/v2/edit.js';
+import { CATALOG_ITEMS, CATALOG_CATEGORIES, catalogProfile } from './catalog.js';
 import { newBench, act } from './domain/bench.js';
 import { exportMpf } from './mpf/export.js';
 import { drawSvg, SCALE, PAD } from './draw-svg.js';
@@ -17,19 +22,27 @@ const BACKUP_KEY = 'pinflow.machine.backup';
 const PREFS_KEY = 'pinflow.prefs';
 const $ = (id) => document.getElementById(id);
 const sheet = $('sheet'), panel = $('panel');
-let machine, selected = null, undo = [], redo = [];
+let machine, selectedIds = new Set(), undo = [], redo = [];
 let testing = false, bench = null, benchStart = 0;
 let tool = 'select';
 let leftTab = 'parts', sumTab = 'props';
-let drag = null, panning = null, pinch = null;
+let drag = null, panning = null, pinch = null, marquee = null, catalogDrag = null;
+let suppressCatalogClick = false;
+let catalogQuery = '';
 const activePointers = new Map();
 let baseView = null, view = null, viewKey = '';
 const prefs = (() => {
   try {
     const p = JSON.parse(localStorage.getItem(PREFS_KEY));
-    return { grid: p?.grid !== false, dims: p?.dims !== false };
-  } catch { return { grid: true, dims: true }; }
+    return {
+      grid: p?.grid !== false,
+      dims: p?.dims !== false,
+      snap: SNAP_STEPS.includes(p?.snap) ? p.snap : DEFAULT_SNAP,
+    };
+  } catch { return { grid: true, dims: true, snap: DEFAULT_SNAP }; }
 })();
+const SNAP_LABELS = { 1: '1"', 0.5: '1/2"', 0.25: '1/4"', 0.125: '1/8"', 0.0625: '1/16"' };
+const snapLabel = (step = prefs.snap) => SNAP_LABELS[step] || `${step}"`;
 
 const LENGTHS = { x: 'From left', y: 'From bottom', diameter: 'Diameter', batLength: 'Bat length', laneWidth: 'Lane width', drainWidth: 'Drain width' };
 const NUMBERS = { restAngle: 'Rest angle (degrees)', switch: 'Switch no.', coil: 'Coil no.', mainCoil: 'Main coil no.', holdCoil: 'Hold coil no.', light: 'Light no.', pulseMs: 'Coil pulse (ms)' };
@@ -48,7 +61,9 @@ const sourceTag = (m) => `<span class="src-tag" data-src-tag>${esc(sourceOf(m))}
 const pendingSources = new Map();
 const pendingReferences = new Map();
 const pendingKey = (...parts) => parts.join('|');
-const v2PositionUnknown = (p) => !isObject(p.placement) || measureValue(p.placement.x) === null || measureValue(p.placement.y) === null;
+const v2NoPlacement = (p) => !isObject(p.placement);
+const v2PositionUnknown = (p) => isObject(p.placement)
+  && (measureValue(p.placement.x) === null || measureValue(p.placement.y) === null);
 const sourceOptions = (selected) => MEASURE_SOURCES.map((s) => `<option value="${s}"${s === selected ? ' selected' : ''}>${s}</option>`).join('');
 const v2SourceFor = (m) => (isObject(m) && MEASURE_SOURCES.includes(m.source) ? m.source : 'placeholder');
 const LEFT_TABS = {
@@ -59,7 +74,11 @@ const LEFT_TABS = {
 };
 
 const slug = () => machine.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'machine';
-const part = () => machine.parts.find((p) => p.id === selected);
+const selectionIds = () => [...selectedIds].filter((id) => machine.parts.some((p) => p.id === id));
+const part = () => {
+  const ids = selectionIds();
+  return ids.length === 1 ? machine.parts.find((p) => p.id === ids[0]) || null : null;
+};
 const label = (p) => p.id.replace(/_/g, ' ') + (p.type === 'flipper' ? ' flipper' : p.type === 'button' ? ' button' : '');
 const setSave = (text) => { const el = $('saveState'); if (el) el.textContent = text; };
 const store = () => {
@@ -68,18 +87,23 @@ const store = () => {
 };
 const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(prefs)); } catch { /* optional */ } };
 
-function snapshot(before = deepClone(machine)) { undo.push(before); if (undo.length > 100) undo.shift(); redo = []; }
+function snapshot(before = deepClone(machine)) { undo.push(before); if (undo.length > 2000) undo.shift(); redo = []; }
+function pruneSelection() {
+  const ids = new Set(machine.parts.map((p) => p.id));
+  selectedIds = new Set([...selectedIds].filter((id) => ids.has(id)));
+}
 function step(from, to) {
   if (testing || !from.length) return;
   pendingSources.clear(); pendingReferences.clear();
   to.push(deepClone(machine)); machine = from.pop();
-  if (!part()) selected = null;
+  pruneSelection();
   render();
 }
 
 // ---------------- drawing ----------------
 function drawSheet() {
-  sheet.innerHTML = drawSvg(machine, { selected, grid: prefs.grid, dimensions: prefs.dims });
+  const selection = isV2Machine() ? selectionIds() : (selectedIds.size === 1 ? selectionIds()[0] ?? null : null);
+  sheet.innerHTML = drawSvg(machine, { selected: selection, grid: prefs.grid, dimensions: prefs.dims });
   const svg = sheet.firstElementChild;
   if (!svg) return;
   const dims = boardDims();
@@ -114,14 +138,166 @@ function zoomView(factor, cx = null, cy = null) {
 }
 
 // ---------------- panels ----------------
+function placementTag(p) {
+  if (!isV2Machine()) return '';
+  if (v2NoPlacement(p)) return '<span class="tag warn">not on playfield</span>';
+  if (v2PositionUnknown(p)) return '<span class="tag warn">position unknown</span>';
+  return '';
+}
 function drawParts() {
   $('parts').innerHTML = machine.parts.map((p) => {
     const ic = p.type === 'flipper' ? 'mirror' : p.type === 'bumper' ? 'box' : p.type === 'plunger' ? 'up' : p.type === 'trough' ? 'down' : 'cursor';
-    const offBoard = isV2Machine() && v2PositionUnknown(p) ? '<span class="tag warn">position unknown</span>' : '';
-    return `<button type="button" class="part" data-pick="${esc(p.id)}" aria-pressed="${p.id === selected}"><span class="pthumb">${icon(ic)}</span><b>${esc(label(p))}</b><span class="meta"><span>${esc(p.type)}</span>${offBoard}<span class="tag">${esc(p.id)}</span></span></button>`;
+    const offBoard = placementTag(p);
+    return `<button type="button" class="part" data-pick="${esc(p.id)}" aria-pressed="${selectedIds.has(p.id)}"><span class="pthumb">${icon(ic)}</span><b>${esc(label(p))}</b><span class="meta"><span>${esc(p.type)}</span>${offBoard}<span class="tag">${esc(p.id)}</span></span></button>`;
   }).join('');
 }
+
+const CATALOG_STYLES = {
+  bumper: { fill: '#f5b72e', stroke: '#4f3d12' },
+  flipper: { fill: '#9a6bd6', stroke: '#5a2f9c' },
+  slingshot: { fill: '#4aa39e', stroke: '#1f5f5b' },
+  target: { fill: '#6fa3d9', stroke: '#1f4f82' },
+  rollover: { fill: '#9a6bd6', stroke: '#5a2f9c' },
+  plunger: { fill: '#c9ced6', stroke: '#4f5761' },
+  trough: { fill: '#8b95a1', stroke: '#4f5761' },
+  button: { fill: '#f5b72e', stroke: '#4f3d12' },
+};
+function catalogShapeFor(item) {
+  const profile = catalogProfile(item.profile);
+  const shape = isObject(profile) ? profile.footprint : null;
+  if (!isObject(shape)) return null;
+  const ox = hasOwn(shape, 'x') ? measureValue(shape.x) : 0;
+  const oy = hasOwn(shape, 'y') ? measureValue(shape.y) : 0;
+  if (ox === null || oy === null) return null;
+  const mirror = item.mirror === true;
+  const cx = mirror ? -ox : ox;
+  const cy = oy;
+  if (shape.shape === 'circle') {
+    const d = measureValue(shape.diameter);
+    if (d === null || d <= 0) return null;
+    return { kind: 'circle', cx, cy, r: d / 2 };
+  }
+  if (shape.shape === 'rect') {
+    const w = measureValue(shape.width);
+    const l = measureValue(shape.length);
+    if (w === null || l === null || w <= 0 || l <= 0) return null;
+    return {
+      kind: 'polygon',
+      points: [
+        { x: cx - w / 2, y: cy - l / 2 }, { x: cx + w / 2, y: cy - l / 2 },
+        { x: cx + w / 2, y: cy + l / 2 }, { x: cx - w / 2, y: cy + l / 2 },
+      ],
+    };
+  }
+  if (shape.shape === 'polygon' && Array.isArray(shape.points) && shape.points.length >= 3) {
+    const points = [];
+    for (const point of shape.points) {
+      const x = measureValue(point && point.x);
+      const y = measureValue(point && point.y);
+      if (x === null || y === null) return null;
+      points.push({ x: mirror ? -x : x, y });
+    }
+    return { kind: 'polygon', points };
+  }
+  return null;
+}
+function catalogShapeBounds(shape) {
+  if (shape.kind === 'circle') {
+    return { minX: shape.cx - shape.r, maxX: shape.cx + shape.r, minY: shape.cy - shape.r, maxY: shape.cy + shape.r };
+  }
+  const xs = shape.points.map((p) => p.x);
+  const ys = shape.points.map((p) => p.y);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+const CATALOG_VIEW = (() => {
+  let maxW = 1;
+  let maxH = 1;
+  for (const item of CATALOG_ITEMS) {
+    const shape = catalogShapeFor(item);
+    if (!shape) continue;
+    const b = catalogShapeBounds(shape);
+    maxW = Math.max(maxW, b.maxX - b.minX);
+    maxH = Math.max(maxH, b.maxY - b.minY);
+  }
+  return { w: maxW + 0.5, h: maxH + 0.5 };
+})();
+function catalogThumbSvg(item) {
+  const shape = catalogShapeFor(item);
+  if (!shape) return '';
+  const b = catalogShapeBounds(shape);
+  const cx = (b.minX + b.maxX) / 2;
+  const cy = (b.minY + b.maxY) / 2;
+  const vb = `${(cx - CATALOG_VIEW.w / 2).toFixed(3)} ${(-cy - CATALOG_VIEW.h / 2).toFixed(3)} ${CATALOG_VIEW.w} ${CATALOG_VIEW.h}`;
+  const style = CATALOG_STYLES[item.type] || { fill: '#c9ced6', stroke: '#4f5761' };
+  let body = '';
+  if (shape.kind === 'circle') {
+    body = `<circle cx="${shape.cx.toFixed(3)}" cy="${(-shape.cy).toFixed(3)}" r="${shape.r.toFixed(3)}" fill="${style.fill}" fill-opacity=".8" stroke="${style.stroke}" stroke-width="1.5" vector-effect="non-scaling-stroke"/>`;
+  } else {
+    const points = shape.points.map((p) => `${p.x.toFixed(3)},${(-p.y).toFixed(3)}`).join(' ');
+    body = `<polygon points="${points}" fill="${style.fill}" fill-opacity=".8" stroke="${style.stroke}" stroke-width="1.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb}" preserveAspectRatio="xMidYMid meet" aria-hidden="true">${body}</svg>`;
+}
+function catalogSizeText(item) {
+  const shape = catalogShapeFor(item);
+  if (!shape) return '';
+  const b = catalogShapeBounds(shape);
+  return `${inch(b.maxX - b.minX)} × ${inch(b.maxY - b.minY)}`;
+}
+function drawCatalogList() {
+  const host = $('catalogList');
+  if (!host) return;
+  const q = catalogQuery.trim().toLowerCase();
+  const matches = (item) => !q || `${item.name} ${item.type} ${item.category} ${item.key}`.toLowerCase().includes(q);
+  const groups = CATALOG_CATEGORIES
+    .map((category) => ({ category, items: CATALOG_ITEMS.filter((item) => item.category === category && matches(item)) }))
+    .filter((group) => group.items.length);
+  if (!groups.length) {
+    host.innerHTML = '<p class="empty">No matching parts</p>';
+    return;
+  }
+  host.innerHTML = groups.map((group) => {
+    const cards = group.items.map((item) => {
+      const reason = testing ? 'Switch to Design mode to add parts' : catalogItemBlockReason(machine, item);
+      const disabled = !!reason;
+      const hint = item.mirror ? 'mirrored' : 'drag or click';
+      return `<button type="button" class="cat-item" data-catalog="${esc(item.key)}" data-catalog-type="${esc(item.type)}"${disabled ? ' disabled aria-disabled="true"' : ''} title="${esc(reason || item.name)}">
+        <span class="cat-thumb">${catalogThumbSvg(item)}</span>
+        <span class="cat-name">${esc(item.name)}</span>
+        <span class="cat-meta"><span>${esc(catalogSizeText(item))}</span>${disabled ? '' : `<span>${esc(hint)}</span>`}</span>
+        ${reason ? `<span class="cat-reason">${esc(reason)}</span>` : ''}
+      </button>`;
+    }).join('');
+    return `<div class="catalog-group"><h3>${esc(group.category)}</h3><div class="catalog-list">${cards}</div></div>`;
+  }).join('');
+}
+function drawCatalog() {
+  const host = $('catalog');
+  if (!isV2Machine()) { host.hidden = true; host.innerHTML = ''; return; }
+  host.hidden = false;
+  host.innerHTML = `<label class="cat-search"><input class="inp" type="search" data-catalog-search placeholder="Search parts" aria-label="Search parts" value="${esc(catalogQuery)}" autocomplete="off"></label><div id="catalogList"></div>`;
+  drawCatalogList();
+}
+function actionButtonsHtml() {
+  return `<h3 class="sub">Actions</h3><div class="row edit-actions">
+    <button class="btn small" data-a="duplicate" type="button"${testing ? ' disabled' : ''}>${icon('dup')}Duplicate</button>
+    <button class="btn small" data-a="mirror" type="button"${testing ? ' disabled' : ''}>${icon('mirror')}Mirror</button>
+    <button class="btn small" data-a="rotminus" type="button"${testing ? ' disabled' : ''}>${icon('rotl')}−15°</button>
+    <button class="btn small" data-a="rotplus" type="button"${testing ? ' disabled' : ''}>${icon('rotr')}+15°</button>
+    <button class="btn small danger" data-a="del" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove</button>
+  </div>`;
+}
+function drawPanelMultiV2(ids) {
+  panel.innerHTML = `<div class="group"><h2>${ids.length} parts selected</h2>
+    <p class="hint">Group moves keep spacing and stop at the board edge. Duplicate and mirror work on the whole selection.</p>
+    ${actionButtonsHtml()}
+    <button class="btn small ghost" data-a="none" type="button">Clear selection</button></div>`;
+}
 function drawPanel() {
+  if (isV2Machine()) {
+    const ids = selectionIds();
+    if (ids.length > 1) { drawPanelMultiV2(ids); return; }
+  }
   const p = part();
   if (!p) { panel.innerHTML = '<p class="empty">Pick a part in the list or on the playfield to edit its placement and wiring.</p>'; return; }
   if (isV2Machine()) { drawPanelV2(p); return; }
@@ -150,12 +326,26 @@ function drawTable() {
     + '<div class="upgrade-notice" role="note"><b>Version 1 table.</b> Use <b>File &gt; Upgrade to v2…</b> to upgrade to project format v2 and the catalog tools. A v1 backup is downloaded before upgrading.</div>';
 }
 function drawSelInfo() {
-  const el = $('selInfo'), p = part();
-  if (!p) { el.hidden = true; return; }
+  const el = $('selInfo'), ids = selectionIds();
+  if (!ids.length) { el.hidden = true; return; }
   el.hidden = false;
+  if (ids.length > 1) {
+    el.innerHTML = `<b>${ids.length} parts selected</b> <span class="tag">group</span>`
+      + `<div class="acts">`
+      + `<button class="btn small" data-a="duplicate" type="button"${testing ? ' disabled' : ''}>${icon('dup')}Duplicate</button>`
+      + `<button class="btn small" data-a="mirror" type="button"${testing ? ' disabled' : ''}>${icon('mirror')}Mirror</button>`
+      + `<button class="btn small" data-a="rotminus" type="button"${testing ? ' disabled' : ''}>${icon('rotl')}−15°</button>`
+      + `<button class="btn small" data-a="rotplus" type="button"${testing ? ' disabled' : ''}>${icon('rotr')}+15°</button>`
+      + `<button class="btn small danger" data-a="del" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove</button>`
+      + `<button class="btn small ghost" data-a="none" type="button">Done</button></div>`;
+    el.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => doAction(b.dataset.a); });
+    return;
+  }
+  const p = part();
+  if (!p) { el.hidden = true; return; }
   let place = '';
   if (isV2Machine()) {
-    if (!isObject(p.placement)) place = 'not on board';
+    if (v2NoPlacement(p)) place = 'not on playfield';
     else {
       const px = measureValue(p.placement.x);
       const py = measureValue(p.placement.y);
@@ -164,10 +354,17 @@ function drawSelInfo() {
   } else {
     place = p.x !== undefined ? `${inch(p.x)}, ${inch(p.y)}` : '';
   }
+  const actions = isV2Machine()
+    ? `<button class="btn small" data-a="duplicate" type="button"${testing ? ' disabled' : ''}>${icon('dup')}Duplicate</button>`
+      + `<button class="btn small" data-a="mirror" type="button"${testing ? ' disabled' : ''}>${icon('mirror')}Mirror</button>`
+      + `<button class="btn small" data-a="rotminus" type="button"${testing ? ' disabled' : ''}>${icon('rotl')}−15°</button>`
+      + `<button class="btn small" data-a="rotplus" type="button"${testing ? ' disabled' : ''}>${icon('rotr')}+15°</button>`
+      + `<button class="btn small danger" data-a="del" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove</button>`
+      + `<button class="btn small ghost" data-a="none" type="button">Done</button>`
+    : `${p.type === 'bumper' ? `<button class="btn small danger" data-a="del" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove</button>` : ''}<button class="btn small ghost" data-a="none" type="button">Done</button>`;
   el.innerHTML = `<b>${esc(label(p))}</b> <span class="tag">${esc(p.type)}</span>${place ? ` · <span style="color:var(--ink-3)">${esc(place)}</span>` : ''}`
-    + `<div class="acts">${p.type === 'bumper' ? `<button class="btn small danger" data-a="del" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove</button>` : ''}<button class="btn small ghost" data-a="none" type="button">Done</button></div>`;
-  el.querySelector('[data-a="del"]')?.addEventListener('click', removeSelected);
-  el.querySelector('[data-a="none"]').onclick = () => { selected = null; render(); };
+    + `<div class="acts">${actions}</div>`;
+  el.querySelectorAll('[data-a]').forEach((b) => { b.onclick = () => doAction(b.dataset.a); });
 }
 function drawChecks() {
   const { errors, warnings } = validateProject(machine);
@@ -250,8 +447,10 @@ function v2DimRow(part, blockName, key, name, positive) {
 function drawPanelV2(p) {
   const placement = isObject(p.placement) ? p.placement : {};
   let html = `<div class="group"><h2>${esc(label(p))}</h2>`;
-  if (!isObject(p.placement) || v2PositionUnknown(p)) {
-    html += '<p class="hint v2-unplaced" data-v2-no-placement>Position unknown: enter a position below to place this part on the board.</p>';
+  if (v2NoPlacement(p)) {
+    html += '<p class="hint v2-unplaced" data-v2-no-placement>Not on playfield: this part has no placement. Enter a position below to place it on the board.</p>';
+  } else if (v2PositionUnknown(p)) {
+    html += '<p class="hint v2-unplaced" data-v2-position-unknown>Position unknown: this part is placed but is missing x or y. Enter both values below.</p>';
   }
   html += '<h3 class="sub">Placement</h3><div class="fields">';
   for (const [key, name] of [['x', 'From left'], ['y', 'From bottom'], ['rotation', 'Rotation (degrees)']]) {
@@ -297,9 +496,7 @@ function drawPanelV2(p) {
   if (rules.length) {
     html += `<div class="fields">${rules.map((r) => `<label class="q"><span>Points</span><input class="inp" data-key="addScore" value="${esc(r.addScore)}" autocomplete="off"></label>`).join('')}</div>`;
   }
-  if (p.type === 'bumper') {
-    html += `<button class="btn danger" id="remove" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove bumper</button>`;
-  }
+  html += actionButtonsHtml();
   html += '</div>';
   panel.innerHTML = html;
 }
@@ -346,7 +543,9 @@ function syncTabs() {
   const ids = testing ? ['bench', 'events'] : ['parts', 'table'];
   if (!ids.includes(leftTab)) leftTab = ids[0];
   $('ptabs').innerHTML = ids.map((id) => `<button type="button" class="ptab" role="tab" data-lefttab="${id}" aria-selected="${id === leftTab}">${esc(LEFT_TABS[id].label)}</button>`).join('');
-  const info = LEFT_TABS[leftTab];
+  const info = leftTab === 'parts' && isV2Machine()
+    ? { ...LEFT_TABS.parts, desc: 'Pick a part to edit, or add one from the catalog.' }
+    : LEFT_TABS[leftTab];
   $('paneHead').innerHTML = `<div class="kicker">${esc(info.kicker)}</div><h2>${esc(info.title)}</h2><p>${esc(info.desc)}</p>`;
   document.querySelectorAll('[data-left-panel]').forEach((el) => { el.hidden = el.dataset.leftPanel !== leftTab; });
   document.querySelectorAll('[data-sumtab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.sumtab === sumTab)));
@@ -356,11 +555,14 @@ function updateTools() {
   document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tool === tool)));
   document.querySelectorAll('[data-show]').forEach((b) => b.setAttribute('aria-pressed', String(!!prefs[b.dataset.show])));
   sheet.dataset.tool = tool;
+  const v2 = isV2Machine();
   const hint = testing
     ? 'Click a bumper to hit it · drag empty space to pan · scroll or pinch to zoom'
     : tool === 'pan'
       ? 'Drag to pan · scroll or pinch to zoom · press F to fit'
-      : 'Drag parts in 1/8" steps · drag empty space to pan · scroll or pinch to zoom · F fits';
+      : v2
+        ? `Drag parts in ${snapLabel()} steps · Shift-click or drag a box to select · arrows nudge · scroll or pinch to zoom · F fits`
+        : 'Drag parts in 1/8" steps · drag empty space to pan · scroll or pinch to zoom · F fits';
   $('viewHint').textContent = hint;
 }
 
@@ -378,15 +580,24 @@ function drawBench() {
 
 // ---------------- actions ----------------
 function render() {
+  pruneSelection();
   if (document.activeElement !== $('name')) $('name').value = machine.name;
-  $('add').disabled = testing || (isV2Machine() && !v2BumperProfileId());
+  const v2 = isV2Machine();
+  $('add').disabled = testing || (v2 && !v2BumperProfileId());
+  $('add').hidden = v2;
+  $('partsHint').hidden = v2;
+  $('catalogNote').hidden = v2;
+  $('placedHead').hidden = !v2 || !machine.parts.length;
+  $('snapPill').hidden = !v2;
+  $('snapSelect').disabled = testing;
+  $('snapSelect').value = String(prefs.snap);
   $('undo').disabled = testing || !undo.length; $('redo').disabled = testing || !redo.length;
-  drawSheet(); drawParts(); drawPanel(); drawTable(); drawSelInfo(); syncTabs(); drawSummary(); drawChecks(); updateTools(); store();
+  drawCatalog(); drawSheet(); drawParts(); drawPanel(); drawTable(); drawSelInfo(); syncTabs(); drawSummary(); drawChecks(); updateTools(); store();
   if (testing) resetBench();
 }
 function setMode(on) {
   if (on && validateProject(machine).errors.length) { toast('Fix the errors under Checks first'); return; }
-  testing = on; selected = null; document.body.classList.toggle('testing', on);
+  testing = on; selectedIds = new Set(); document.body.classList.toggle('testing', on);
   $('mDesign').setAttribute('aria-pressed', String(!on)); $('mTest').setAttribute('aria-pressed', String(on));
   leftTab = on ? 'bench' : 'parts';
   render();
@@ -395,6 +606,75 @@ function setTool(t) { tool = t; updateTools(); }
 function setLeftTab(id) { leftTab = id; syncTabs(); }
 function setSumTab(id) { sumTab = id; syncTabs(); }
 function togglePref(k) { prefs[k] = !prefs[k]; savePrefs(); updateTools(); drawSheet(); }
+
+function runEdit(fn, onOk, options = {}) {
+  if (testing) { if (!options.silent) toast('Switch to Design mode first'); return { ok: false, error: 'Locked in Test mode' }; }
+  const before = deepClone(machine);
+  const result = fn();
+  if (!result || !result.ok) {
+    if (!options.silent && result && result.error) toast(result.error, 5000);
+    return result || { ok: false };
+  }
+  if (result.moved === false) return result;
+  snapshot(before);
+  if (onOk) onOk(result);
+  render();
+  return result;
+}
+function addCatalogByKey(key, coords = null) {
+  if (testing || !isV2Machine()) return;
+  const item = CATALOG_ITEMS.find((entry) => entry.key === key);
+  if (!item) return;
+  const profile = catalogProfile(item.profile);
+  const options = { step: prefs.snap };
+  if (coords) { options.x = coords.x; options.y = coords.y; }
+  const before = deepClone(machine);
+  const result = addCatalogPart(machine, item, profile, options);
+  if (!result.ok) { toast(result.error || 'Could not add that part', 5000); return; }
+  snapshot(before);
+  selectedIds = new Set([result.id]);
+  render();
+  toast(`${item.name} added`);
+}
+function duplicateSelected() {
+  if (!isV2Machine()) return;
+  const ids = selectionIds();
+  if (!ids.length) return;
+  runEdit(
+    () => duplicateParts(machine, ids, { step: prefs.snap }),
+    (result) => { selectedIds = new Set(result.ids); },
+  );
+}
+function mirrorSelected() {
+  if (!isV2Machine()) return;
+  const ids = selectionIds();
+  if (!ids.length) return;
+  runEdit(() => mirrorParts(machine, ids, { step: prefs.snap }));
+}
+function rotateSelected(delta) {
+  if (!isV2Machine()) return;
+  const ids = selectionIds();
+  if (!ids.length) return;
+  runEdit(() => rotateParts(machine, ids, delta, { step: prefs.snap }));
+}
+function moveSelectedByStep(dx, dy) {
+  if (testing || !isV2Machine()) return;
+  const ids = selectionIds();
+  if (!ids.length) return;
+  runEdit(
+    () => moveParts(machine, ids, dx, dy, { step: prefs.snap, anchorId: ids[0], exact: true }),
+    null,
+    { silent: true },
+  );
+}
+function doAction(action) {
+  if (action === 'del') removeSelected();
+  else if (action === 'duplicate') duplicateSelected();
+  else if (action === 'mirror') mirrorSelected();
+  else if (action === 'rotminus') rotateSelected(-15);
+  else if (action === 'rotplus') rotateSelected(15);
+  else if (action === 'none') { selectedIds = new Set(); render(); }
+}
 
 const freeChannelNumber = (keys) => {
   const used = new Set(machine.parts.flatMap((p) => keys.flatMap((k) => p[k] ?? [])));
@@ -466,7 +746,7 @@ function addBumper() {
     snapshot();
     machine.parts.push(candidate);
     machine.rules.push(rule);
-    selected = id; render();
+    selectedIds = new Set([id]); render();
     return;
   }
   const free = (keys) => {
@@ -479,10 +759,16 @@ function addBumper() {
     coil: free(['coil', 'mainCoil', 'holdCoil']), light: free(['light']), pulseMs: 20 });
   let r = `bumper_${i}_score`; while (machine.rules.some((x) => x.id === r)) r += '_2';
   machine.rules.push({ id: r, when: `bumper_${i}`, addScore: 100 });
-  selected = `bumper_${i}`; render();
+  selectedIds = new Set([`bumper_${i}`]); render();
 }
 function removeSelected() {
   if (testing) return;
+  if (isV2Machine()) {
+    const ids = selectionIds();
+    if (!ids.length) return;
+    runEdit(() => removeParts(machine, ids), () => { selectedIds = new Set(); });
+    return;
+  }
   const p = part();
   if (!p) return;
   if (p.type !== 'bumper') { toast('Only bumpers can be removed in this slice'); return; }
@@ -493,7 +779,7 @@ function removeSelected() {
   if (machine.initialState && Array.isArray(machine.initialState.activeSwitches)) {
     machine.initialState.activeSwitches = machine.initialState.activeSwitches.filter((s) => s !== id);
   }
-  selected = null; render();
+  selectedIds = new Set(); render();
 }
 function saveFile() {
   download(`${slug()}.json`, JSON.stringify(machine, null, 2), 'application/json');
@@ -531,7 +817,7 @@ function upgradeV2() {
     download(`${slug()}-v1-backup.json`, JSON.stringify(machine, null, 2), 'application/json');
     snapshot();
     machine = upgraded;
-    selected = null; baseView = null; view = null; viewKey = '';
+    selectedIds = new Set(); baseView = null; view = null; viewKey = '';
     pendingSources.clear(); pendingReferences.clear();
     api.close();
     render();
@@ -547,7 +833,7 @@ async function openFile() {
     const m = JSON.parse(f.text), { errors } = validateProject(m);
     if (errors.length) throw new Error(errors[0]);
     m.name = String(m.name ?? 'Untitled');
-    snapshot(); machine = m; selected = null; baseView = null; view = null; viewKey = '';
+    snapshot(); machine = m; selectedIds = new Set(); baseView = null; view = null; viewKey = '';
     pendingSources.clear(); pendingReferences.clear(); render();
     toast('Machine opened');
   } catch (err) { toast(`Could not open that file: ${err.message}`, 5000); }
@@ -562,7 +848,7 @@ async function startOver() {
   const version = isV2Machine() ? 2 : 1;
   snapshot();
   machine = await starter(version);
-  selected = null; baseView = null; view = null; viewKey = '';
+  selectedIds = new Set(); baseView = null; view = null; viewKey = '';
   pendingSources.clear(); pendingReferences.clear(); render();
 }
 function exportZip() {
@@ -591,8 +877,13 @@ const MENUS = [
     ['Undo', () => step(undo, redo), null, 'Ctrl+Z', null, () => testing || !undo.length],
     ['Redo', () => step(redo, undo), null, 'Ctrl+Y', null, () => testing || !redo.length],
     '-',
-    ['Add bumper', addBumper, 'plus', null, null, () => testing],
-    ['Remove selected bumper', removeSelected, 'trash', 'Del', null, () => testing || !part() || part().type !== 'bumper'],
+    ['Add bumper', addBumper, 'plus', null, null, () => testing, () => isV2Machine()],
+    ['Duplicate', duplicateSelected, 'dup', 'Ctrl+D', null, () => testing || !selectionIds().length, () => !isV2Machine()],
+    ['Mirror', mirrorSelected, 'mirror', 'Shift+M', null, () => testing || !selectionIds().length, () => !isV2Machine()],
+    ['Rotate left 15°', () => rotateSelected(-15), 'rotl', '[', null, () => testing || !selectionIds().length, () => !isV2Machine()],
+    ['Rotate right 15°', () => rotateSelected(15), 'rotr', ']', null, () => testing || !selectionIds().length, () => !isV2Machine()],
+    ['Remove selected bumper', removeSelected, 'trash', 'Del', null, () => testing || !part() || part().type !== 'bumper', () => isV2Machine()],
+    ['Remove selected', removeSelected, 'trash', 'Del', null, () => testing || !selectionIds().length, () => !isV2Machine()],
   ] },
   { name: 'View', items: [
     ['Zoom to fit', fitView, 'fit', 'F'],
@@ -681,7 +972,7 @@ function openGuide() {
     title: 'Quick guide',
     body: `<div class="md">
       <h2>Design</h2>
-      <p>Pick a part in the left list or on the drawing to edit its size, position and wiring numbers in the right panel. Drag a part on the playfield to move it in 1/8" steps. <b>Add bumper</b> adds a bumper and its scoring rule; bumpers are the only part you can add or remove in this slice.</p>
+      <p>Pick a part in the left list or on the drawing to edit its size, position and wiring numbers in the right panel. In v2 tables, the Parts tab has a searchable catalog: click a part to add it in a clear spot, or drag it onto the playfield. Shift-click or drag a box selects several parts; drag them together, duplicate, mirror, rotate with the handle (15°, or 1° with Shift) or type a rotation. Arrow keys nudge by the snap step.</p>
       <p><b>Table</b> edits the playfield size, balls per game and which switches start closed. All lengths accept feet and inches such as <code>1'-6 1/2"</code> or plain inches.</p>
       <h2>Test</h2>
       <p>Switch to <b>Test</b> to run the virtual bench. Start, plunge, hit bumpers and drain; the score and timestamped event history update from the same rules exported to MPF. Nothing physical is driven.</p>
@@ -690,8 +981,9 @@ function openGuide() {
       <h2>Keys</h2>
       <ul>
         <li><code>V</code> select tool · <code>M</code> pan tool · <code>F</code> zoom to fit · <code>+</code> / <code>−</code> zoom</li>
-        <li><code>G</code> grid · <code>D</code> dimensions · <code>Esc</code> clear selection</li>
-        <li><code>Del</code> remove selected bumper · <code>Ctrl+Z</code> / <code>Ctrl+Y</code> undo / redo · <code>Ctrl+S</code> save file</li>
+        <li><code>G</code> grid · <code>D</code> dimensions · <code>Esc</code> clear selection · arrows nudge by snap</li>
+        <li><code>Del</code> remove · <code>Ctrl+D</code> duplicate · <code>Shift+M</code> mirror · <code>[</code> / <code>]</code> rotate 15° (Shift 1°)</li>
+        <li><code>Ctrl+Z</code> / <code>Ctrl+Y</code> undo / redo · <code>Ctrl+S</code> save file</li>
       </ul>
       <h2>Saving</h2>
       <p>Work saves in this browser. <b>Save file</b> and <b>Open</b> move a machine JSON file between machines; <b>Export to MPF</b> builds the runtime folder.</p>
@@ -812,8 +1104,13 @@ panel.addEventListener('change', (e) => {
       const raw = e.target.value.trim();
       const v = key === 'rotation' ? (raw === '' ? NaN : Number(raw)) : parseLen(e.target.value);
       if (!Number.isFinite(v)) { toast(key === 'rotation' ? 'Enter a number of degrees' : 'Enter a length like 1\'-6 1/2"'); render(); return; }
+      if (key === 'rotation') {
+        runEdit(() => setPartRotation(machine, p.id, v, { step: prefs.snap }));
+        return;
+      }
+      const snapped = snapTo(v, 0.0625);
       snapshot();
-      if (!setV2Placement(p, key, v)) { toast('This part has no placement'); render(); return; }
+      if (!setV2Placement(p, key, snapped)) { toast('This part has no placement'); render(); return; }
       render();
       return;
     }
@@ -893,10 +1190,15 @@ panel.addEventListener('change', (e) => {
   if (['diameter', 'batLength', 'laneWidth', 'drainWidth'].includes(k) && v <= 0) { toast('Must be more than zero'); render(); return; }
   snapshot();
   if (k === 'addScore') { const r = machine.rules.find((x) => x.when === p.id); if (r) r.addScore = v; }
+  else if ((k === 'x' || k === 'y') && !isV2Machine()) p[k] = snapTo(v, 0.0625);
   else p[k] = v;
   render();
 });
-panel.addEventListener('click', (e) => { if (e.target.closest('#remove')) removeSelected(); });
+panel.addEventListener('click', (e) => {
+  if (e.target.closest('#remove')) { removeSelected(); return; }
+  const b = e.target.closest('[data-a]');
+  if (b) doAction(b.dataset.a);
+});
 $('tableFields').addEventListener('change', (e) => {
   if (isV2Machine()) {
     const tK = pendingKey('board', 'thickness');
@@ -995,17 +1297,92 @@ $('tableFields').addEventListener('change', (e) => {
   machine.game[tf] = v;
   render();
 });
-$('parts').addEventListener('click', (e) => { const b = e.target.closest('[data-pick]'); if (b) { selected = b.dataset.pick; render(); } });
+$('parts').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-pick]');
+  if (!b) return;
+  if (isV2Machine() && e.shiftKey) {
+    const next = new Set(selectionIds());
+    if (next.has(b.dataset.pick)) next.delete(b.dataset.pick);
+    else next.add(b.dataset.pick);
+    selectedIds = next;
+  } else selectedIds = new Set([b.dataset.pick]);
+  render();
+});
 $('add').onclick = addBumper;
 $('undo').onclick = () => step(undo, redo);
 $('redo').onclick = () => step(redo, undo);
 $('name').addEventListener('change', (e) => { snapshot(); machine.name = e.target.value.trim() || 'Untitled'; render(); });
 $('export').onclick = exportZip;
+$('snapSelect').addEventListener('change', (e) => {
+  const v = Number(e.target.value);
+  if (!SNAP_STEPS.includes(v)) return;
+  prefs.snap = v;
+  savePrefs();
+  updateTools();
+});
 document.querySelectorAll('[data-tool]').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
 document.querySelectorAll('#viewPill [data-act]').forEach((b) => {
   b.onclick = () => ({ fit: fitView, zin: () => zoomView(0.8), zout: () => zoomView(1.25) })[b.dataset.act]();
 });
 document.querySelectorAll('[data-show]').forEach((b) => { b.onclick = () => togglePref(b.dataset.show); });
+
+// ---------------- catalog shelf input ----------------
+const catalogGhost = document.createElement('div');
+catalogGhost.className = 'cat-drag-ghost';
+document.body.append(catalogGhost);
+$('catalog').addEventListener('input', (e) => {
+  if (e.target.matches('[data-catalog-search]')) {
+    catalogQuery = e.target.value;
+    drawCatalogList();
+  }
+});
+$('catalog').addEventListener('click', (e) => {
+  if (suppressCatalogClick) { suppressCatalogClick = false; return; }
+  const btn = e.target.closest('[data-catalog]');
+  if (!btn || btn.disabled || testing || !isV2Machine()) return;
+  addCatalogByKey(btn.dataset.catalog);
+});
+$('catalog').addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const btn = e.target.closest('[data-catalog]');
+  if (!btn || btn.disabled || testing || !isV2Machine()) return;
+  catalogDrag = { key: btn.dataset.catalog, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false, btn };
+  try { btn.setPointerCapture(e.pointerId); } catch { /* optional */ }
+});
+function catalogPointerMove(e) {
+  if (!catalogDrag || e.pointerId !== catalogDrag.pointerId) return;
+  const dist = Math.hypot(e.clientX - catalogDrag.startX, e.clientY - catalogDrag.startY);
+  if (!catalogDrag.active && dist > 6) {
+    catalogDrag.active = true;
+    document.body.classList.add('catalog-dragging');
+    const item = CATALOG_ITEMS.find((entry) => entry.key === catalogDrag.key);
+    catalogGhost.textContent = item ? item.name : 'Part';
+    catalogGhost.classList.add('show');
+  }
+  if (catalogDrag.active) {
+    catalogGhost.style.left = `${e.clientX}px`;
+    catalogGhost.style.top = `${e.clientY}px`;
+  }
+}
+function catalogPointerEnd(e) {
+  if (!catalogDrag || e.pointerId !== catalogDrag.pointerId) return;
+  const d = catalogDrag;
+  catalogDrag = null;
+  document.body.classList.remove('catalog-dragging');
+  catalogGhost.classList.remove('show');
+  if (!d.active) return;
+  suppressCatalogClick = true;
+  setTimeout(() => { suppressCatalogClick = false; }, 0);
+  if (e.type === 'pointercancel') return;
+  const svg = sheet.firstElementChild;
+  if (!svg) return;
+  const rect = svg.getBoundingClientRect();
+  if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return;
+  addCatalogByKey(d.key, point(e));
+}
+document.addEventListener('pointermove', catalogPointerMove);
+document.addEventListener('pointerup', catalogPointerEnd);
+document.addEventListener('pointercancel', catalogPointerEnd);
 
 // ---------------- stage input ----------------
 const point = (e) => {
@@ -1048,6 +1425,39 @@ function movePinch() {
   };
   applyView();
 }
+function partBoardBounds(p) {
+  if (!isObject(p.placement)) return null;
+  const x = measureValue(p.placement.x);
+  const y = measureValue(p.placement.y);
+  if (x === null || y === null) return null;
+  const offset = footprintOffsetBounds(machine, p) || { minX: -0.3, maxX: 0.3, minY: -0.3, maxY: 0.3 };
+  return { minX: x + offset.minX, maxX: x + offset.maxX, minY: y + offset.minY, maxY: y + offset.maxY };
+}
+function clearMarqueeRect() {
+  const rect = sheet.firstElementChild?.querySelector('#marquee');
+  if (rect) rect.remove();
+}
+function updateMarqueeRect() {
+  if (!marquee || !marquee.moved) return;
+  const svg = sheet.firstElementChild;
+  if (!svg) return;
+  let rect = svg.querySelector('#marquee');
+  if (!rect) {
+    rect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    rect.id = 'marquee';
+    rect.setAttribute('class', 'marquee');
+    svg.appendChild(rect);
+  }
+  const dims = boardDims();
+  const x1 = (Math.min(marquee.start.x, marquee.current.x) + PAD) * SCALE;
+  const x2 = (Math.max(marquee.start.x, marquee.current.x) + PAD) * SCALE;
+  const y1 = (dims.length - Math.max(marquee.start.y, marquee.current.y) + PAD) * SCALE;
+  const y2 = (dims.length - Math.min(marquee.start.y, marquee.current.y) + PAD) * SCALE;
+  rect.setAttribute('x', x1.toFixed(1));
+  rect.setAttribute('y', y1.toFixed(1));
+  rect.setAttribute('width', Math.max(0, x2 - x1).toFixed(1));
+  rect.setAttribute('height', Math.max(0, y2 - y1).toFixed(1));
+}
 sheet.addEventListener('pointerdown', (e) => {
   if (e.button !== undefined && e.button !== 0 && e.button !== 1) return;
   const svg = sheet.firstElementChild;
@@ -1066,26 +1476,97 @@ sheet.addEventListener('pointerdown', (e) => {
     sheet.setPointerCapture(e.pointerId);
     return;
   }
-  if (tool === 'pan' || e.button === 1 || !g) {
-    panning = { lastX: e.clientX, lastY: e.clientY, moved: false, deselect: !g && tool === 'select' };
+  if (!isV2Machine()) {
+    if (tool === 'pan' || e.button === 1 || !g) {
+      panning = { lastX: e.clientX, lastY: e.clientY, moved: false, deselect: !g && tool === 'select' };
+      sheet.setPointerCapture(e.pointerId);
+      return;
+    }
+    selectedIds = new Set([g.dataset.id]);
+    const p = part();
+    if (p) {
+      const at = point(e);
+      drag = { kind: 'move-v1', dx: p.x - at.x, dy: p.y - at.y, before: deepClone(machine), moved: false };
+      sheet.setPointerCapture(e.pointerId);
+    }
+    render();
+    return;
+  }
+  if (tool === 'pan' || e.button === 1) {
+    panning = { lastX: e.clientX, lastY: e.clientY, moved: false, deselect: false };
     sheet.setPointerCapture(e.pointerId);
     return;
   }
-  selected = g.dataset.id;
-  const p = part();
-  if (p) {
-    const at = point(e);
-    if (isV2Machine()) {
-      const px = isObject(p.placement) ? measureValue(p.placement.x) : null;
-      const py = isObject(p.placement) ? measureValue(p.placement.y) : null;
-      drag = { dx: px !== null ? px - at.x : 0, dy: py !== null ? py - at.y : 0, before: deepClone(machine), moved: false };
-    } else {
-      drag = { dx: p.x - at.x, dy: p.y - at.y, before: deepClone(machine), moved: false };
+  const handle = e.target.closest('[data-rotate-handle]');
+  if (handle && tool === 'select') {
+    const id = handle.dataset.rotateHandle;
+    const p = machine.parts.find((x) => x.id === id);
+    const px = isObject(p?.placement) ? measureValue(p.placement.x) : null;
+    const py = isObject(p?.placement) ? measureValue(p.placement.y) : null;
+    if (p && px !== null && py !== null) {
+      selectedIds = new Set([id]);
+      const at = point(e);
+      const startRotation = measureValue(p.placement.rotation) ?? 0;
+      drag = {
+        kind: 'rotate', id, cx: px, cy: py,
+        startAngle: Math.atan2(at.y - py, at.x - px) * 180 / Math.PI,
+        startRotation, currentAngle: startRotation,
+        before: deepClone(machine), moved: false,
+      };
+      sheet.setPointerCapture(e.pointerId);
+      render();
+      return;
     }
-    sheet.setPointerCapture(e.pointerId);
   }
-  render();
+  if (g) {
+    const id = g.dataset.id;
+    if (e.shiftKey) {
+      const next = new Set(selectionIds());
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      selectedIds = next;
+      render();
+      return;
+    }
+    if (!selectedIds.has(id)) selectedIds = new Set([id]);
+    const ids = selectionIds();
+    const ordered = [id, ...ids.filter((x) => x !== id)].filter((x) => machine.parts.some((p) => p.id === x));
+    const base = {};
+    for (const pid of ordered) {
+      const p = machine.parts.find((x) => x.id === pid);
+      if (!isObject(p?.placement)) continue;
+      const px = measureValue(p.placement.x);
+      const py = measureValue(p.placement.y);
+      if (px === null || py === null) continue;
+      base[pid] = { x: px, y: py };
+    }
+    const anchorId = base[id] ? id : Object.keys(base)[0];
+    if (Object.keys(base).length) {
+      drag = {
+        kind: 'move', ids: ordered.filter((pid) => base[pid]),
+        activeId: anchorId, start: point(e), base,
+        applied: deepClone(base), before: deepClone(machine), moved: false,
+      };
+      sheet.setPointerCapture(e.pointerId);
+    }
+    render();
+    return;
+  }
+  marquee = {
+    start: point(e), current: point(e),
+    startClientX: e.clientX, startClientY: e.clientY,
+    moved: false, additive: !!e.shiftKey, beforeSelection: new Set(selectedIds),
+  };
+  sheet.setPointerCapture(e.pointerId);
 });
+function applyMovePositions(map) {
+  for (const [id, pos] of Object.entries(map)) {
+    const p = machine.parts.find((x) => x.id === id);
+    if (!p || !isObject(p.placement)) continue;
+    p.placement.x = designMeasure(pos.x);
+    p.placement.y = designMeasure(pos.y);
+  }
+}
 sheet.addEventListener('pointermove', (e) => {
   if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pinch) { movePinch(); return; }
@@ -1101,38 +1582,86 @@ sheet.addEventListener('pointermove', (e) => {
     applyView();
     return;
   }
-  const p = drag && part();
-  if (!p) return;
-  const at = point(e), snap = (v) => Math.round(v * 8) / 8;
-  if (isV2Machine()) {
-    if (!isObject(p.placement)) return;
-    const dims = boardDims();
-    let x = snap(at.x + drag.dx);
-    let y = snap(at.y + drag.dy);
-    const bounds = footprintOffsetBounds(machine, p);
-    const clampRange = (v, min, max) => (max < min ? (min + max) / 2 : clamp(v, min, max));
-    if (bounds) {
-      x = clampRange(x, -bounds.minX, dims.width - bounds.maxX);
-      y = clampRange(y, -bounds.minY, dims.length - bounds.maxY);
-    } else {
-      x = clamp(x, 0, dims.width);
-      y = clamp(y, 0, dims.length);
-    }
-    const oldX = measureValue(p.placement.x);
-    const oldY = measureValue(p.placement.y);
-    if (x === oldX && y === oldY && sourceOf(p.placement.x) === 'design' && sourceOf(p.placement.y) === 'design') return;
-    p.placement.x = designMeasure(x);
-    p.placement.y = designMeasure(y);
+  if (marquee) {
+    marquee.current = point(e);
+    if (Math.hypot(e.clientX - marquee.startClientX, e.clientY - marquee.startClientY) > 4) marquee.moved = true;
+    updateMarqueeRect();
+    return;
+  }
+  if (!drag) return;
+  if (drag.kind === 'rotate') {
+    const at = point(e);
+    const angleNow = Math.atan2(at.y - drag.cy, at.x - drag.cx) * 180 / Math.PI;
+    let delta = angleNow - drag.startAngle;
+    while (delta > 180) delta -= 360;
+    while (delta < -180) delta += 360;
+    const stepDeg = e.shiftKey ? 1 : 15;
+    let snapped = Math.round((drag.startRotation + delta) / stepDeg) * stepDeg;
+    snapped = ((snapped % 360) + 360) % 360;
+    if (snapped > 180) snapped -= 360;
+    if (snapped === drag.currentAngle) return;
+    const p = machine.parts.find((x) => x.id === drag.id);
+    if (!p || !isObject(p.placement)) return;
+    const result = setPartRotation(machine, drag.id, snapped, { step: prefs.snap });
+    if (!result.ok) return;
+    drag.currentAngle = snapped;
     drag.moved = true;
     drawSheet(); drawChecks(); drawSelInfo();
     return;
   }
-  const r = (p.diameter ?? 0) / 2;
-  const x = clamp(snap(at.x + drag.dx), r, machine.playfield.width - r);
-  const y = clamp(snap(at.y + drag.dy), r, machine.playfield.length - r);
-  if (x === p.x && y === p.y) return;
-  p.x = x; p.y = y; drag.moved = true;
-  drawSheet(); drawChecks(); drawSelInfo();
+  if (drag.kind === 'move') {
+    const at = point(e);
+    const rawDx = at.x - drag.start.x;
+    const rawDy = at.y - drag.start.y;
+    const clamped = clampGroupDelta(machine, drag.ids, rawDx, rawDy, prefs.snap, {
+      basePositions: drag.base, anchorId: drag.activeId,
+    });
+    if (!clamped) return;
+    const next = {};
+    let changed = false;
+    for (const id of drag.ids) {
+      const pos = {
+        x: Math.round((drag.base[id].x + clamped.dx) * 1e6) / 1e6,
+        y: Math.round((drag.base[id].y + clamped.dy) * 1e6) / 1e6,
+      };
+      next[id] = pos;
+      if (Math.abs(pos.x - drag.applied[id].x) > 1e-9 || Math.abs(pos.y - drag.applied[id].y) > 1e-9) changed = true;
+    }
+    if (!changed) return;
+    const previous = {};
+    for (const id of drag.ids) {
+      const p = machine.parts.find((x) => x.id === id);
+      if (p && isObject(p.placement)) previous[id] = { x: p.placement.x, y: p.placement.y };
+    }
+    applyMovePositions(next);
+    if (validateProject(machine).errors.length) {
+      for (const [id, pos] of Object.entries(previous)) {
+        const p = machine.parts.find((x) => x.id === id);
+        if (p && isObject(p.placement)) { p.placement.x = pos.x; p.placement.y = pos.y; }
+      }
+      return;
+    }
+    drag.applied = next;
+    drag.moved = drag.ids.some((id) => Math.abs(next[id].x - drag.base[id].x) > 1e-9
+      || Math.abs(next[id].y - drag.base[id].y) > 1e-9);
+    drawSheet(); drawChecks(); drawSelInfo();
+    return;
+  }
+  if (drag.kind === 'move-v1') {
+    const p = part();
+    if (!p) return;
+    const at = point(e);
+    const r = (p.diameter ?? 0) / 2;
+    const step = 0.125;
+    let x = snapClamp(at.x + drag.dx, r, machine.playfield.width - r, step);
+    let y = snapClamp(at.y + drag.dy, r, machine.playfield.length - r, step);
+    if (x === null) x = snapClamp(at.x + drag.dx, r, machine.playfield.width - r, 0.0625);
+    if (y === null) y = snapClamp(at.y + drag.dy, r, machine.playfield.length - r, 0.0625);
+    if (x === null || y === null) return;
+    if (x === p.x && y === p.y) return;
+    p.x = x; p.y = y; drag.moved = true;
+    drawSheet(); drawChecks(); drawSelInfo();
+  }
 });
 const endPointer = (e) => {
   activePointers.delete(e.pointerId);
@@ -1140,7 +1669,30 @@ const endPointer = (e) => {
   if (panning) {
     const deselect = panning.deselect && !panning.moved;
     panning = null;
-    if (deselect) { selected = null; render(); }
+    if (deselect) { selectedIds = new Set(); render(); }
+    return;
+  }
+  if (marquee) {
+    const m = marquee;
+    marquee = null;
+    clearMarqueeRect();
+    if (m.moved) {
+      const minX = Math.min(m.start.x, m.current.x);
+      const maxX = Math.max(m.start.x, m.current.x);
+      const minY = Math.min(m.start.y, m.current.y);
+      const maxY = Math.max(m.start.y, m.current.y);
+      const hits = machine.parts.filter((p) => {
+        const b = partBoardBounds(p);
+        return b && b.minX <= maxX && b.maxX >= minX && b.minY <= maxY && b.maxY >= minY;
+      }).map((p) => p.id);
+      if (m.additive) {
+        const next = new Set(m.beforeSelection);
+        for (const id of hits) { if (next.has(id)) next.delete(id); else next.add(id); }
+        selectedIds = next;
+      } else selectedIds = new Set(hits);
+    } else if (m.additive) selectedIds = new Set(m.beforeSelection);
+    else selectedIds = new Set();
+    render();
     return;
   }
   if (drag) {
@@ -1167,9 +1719,27 @@ addEventListener('keydown', (e) => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (mod && k === 's') { e.preventDefault(); saveFile(); return; }
   if (mod && (k === 'z' || k === 'y')) { e.preventDefault(); k === 'y' || e.shiftKey ? step(redo, undo) : step(undo, redo); return; }
+  if (mod && k === 'd') { e.preventDefault(); if (!testing) duplicateSelected(); return; }
   if (mod) return;
+  if (isV2Machine() && !testing) {
+    if (k === 'arrowleft' || k === 'arrowright' || k === 'arrowup' || k === 'arrowdown') {
+      e.preventDefault();
+      const step = prefs.snap;
+      const dx = k === 'arrowleft' ? -step : k === 'arrowright' ? step : 0;
+      const dy = k === 'arrowdown' ? -step : k === 'arrowup' ? step : 0;
+      moveSelectedByStep(dx, dy);
+      return;
+    }
+    if (e.shiftKey && k === 'm') { e.preventDefault(); mirrorSelected(); return; }
+    if (e.code === 'BracketLeft' || e.code === 'BracketRight') {
+      e.preventDefault();
+      const amount = (e.code === 'BracketRight' ? 1 : -1) * (e.shiftKey ? 1 : 15);
+      rotateSelected(amount);
+      return;
+    }
+  }
   if (k === 'delete' || k === 'backspace') { e.preventDefault(); removeSelected(); }
-  else if (k === 'escape') { selected = null; setTool('select'); render(); }
+  else if (k === 'escape') { selectedIds = new Set(); setTool('select'); render(); }
   else if (k === 'v') setTool('select');
   else if (k === 'm' || k === 'h') setTool('pan');
   else if (k === 'f') fitView();
