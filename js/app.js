@@ -1,7 +1,7 @@
 import { inch, ftIn, parseLen, esc, clamp, deepClone } from './util.js';
 import { toast, download, pickFile, confirmBox, openDialog } from './ui/dialogs.js';
 import { icon } from './ui/glyphs.js';
-import { validate, switchList } from './domain/machine.js';
+import { validate, switchList, MAX_PLAYFIELD_IN } from './domain/machine.js';
 import { newBench, act } from './domain/bench.js';
 import { exportMpf } from './mpf/export.js';
 import { drawSvg, SCALE, PAD } from './draw-svg.js';
@@ -416,6 +416,7 @@ $('tableFields').addEventListener('change', (e) => {
   if (tf === 'width' || tf === 'length') {
     v = parseLen(e.target.value);
     if (!Number.isFinite(v) || v <= 0) { toast('Enter a positive length like 1\'-6 1/2"'); render(); return; }
+    if (v > MAX_PLAYFIELD_IN) { toast(`Playfield ${tf} must be at most ${ftIn(MAX_PLAYFIELD_IN)} (${MAX_PLAYFIELD_IN} in)`); render(); return; }
   } else {
     v = Number(e.target.value);
     if (!Number.isInteger(v) || v < 1) { toast('Enter a whole number of balls, 1 or more'); render(); return; }
@@ -586,6 +587,8 @@ function isDrawable(m) {
   if (!m.playfield || !finiteNum(m.playfield.width) || !finiteNum(m.playfield.length)
     || m.playfield.width <= 0 || m.playfield.length <= 0) return false;
   if (!Array.isArray(m.parts) || !Array.isArray(m.rules) || !m.game || typeof m.game !== 'object') return false;
+  if (m.rules.some((r) => !r || typeof r !== 'object' || Array.isArray(r))) return false;
+  if (m.initialState != null && m.initialState.activeSwitches !== undefined && !Array.isArray(m.initialState.activeSwitches)) return false;
   for (const p of m.parts) {
     if (!p || typeof p !== 'object' || typeof p.id !== 'string' || typeof p.type !== 'string') return false;
     if (p.x !== undefined && (!finiteNum(p.x) || !finiteNum(p.y))) return false;
