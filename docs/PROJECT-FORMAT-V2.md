@@ -280,6 +280,27 @@ Derived switch ids:
 | `target` | `<id>` |
 | `rollover` | `<id>` |
 
+### Scoring rules
+
+A v2 rule keeps the v1 shape:
+
+```json
+{ "id": "slingshot_left_score", "when": "slingshot_left", "addScore": 100 }
+```
+
+- `when` must name a part of type `bumper`, `slingshot`, `target` or `rollover`; v1 remains bumper-only.
+- One rule per part. A scoring part may have no rule, in which case it does not score; Properties shows **Add points** and the rule can be added or removed there.
+- `addScore` is a nonnegative safe integer. New slingshots, targets and rollovers get a default rule worth 100 points, and duplicates copy their source part's rule.
+- MPF export maps each rule to the part's real switch event: `s_<id>_active` for bumpers, targets and rollovers, and `s_<id>_switch_active` for slingshots. A scoring part with a `light` also flashes that light on switch hit.
+
+### Shooter lane
+
+The shooter lane is the strip beside the plunger: its left guide line is `0.125 in` left of the plunger footprint and it runs from the bottom of the board to 75% of the board length. The lane follows the plunger, so moving the plunger moves it.
+
+- Automatic placement for new and duplicated parts never lands in the shooter lane.
+- A part whose footprint overlaps the shooter lane produces a warning, not an error; warnings do not block export or editing.
+- Part labels stay inside the board and do not cross the shooter lane line, and labels do not overlap each other.
+
 ### Starter flipper tip check with mirror
 
 The v1 starter flippers are `batLength = 3`, `restAngle = -30°`; migrate the right flipper with `placement.mirror: true`. The local bat-at-rest direction is `(3 cos(-30°), 3 sin(-30°)) = (2.598..., -1.5)`.
@@ -357,7 +378,7 @@ Migration is deterministic, one-way, and accepts only a valid v1 project (`valid
 ## Examples
 
 - [examples/tiny-table-v2.json](examples/tiny-table-v2.json) — the starter table migrated from v1. All part and rule ids match `projects/tiny-table.json`; `bumper_1`, `bumper_2`, `bumper_3`, `plunger`, `trough`, `start`, `left` and `right` are unchanged, rules and `initialState` are unchanged. Board outline and part placements are placeholder Measures, `board.thickness` is `null`, unknown blocks are `null` (no pivot hole, no fabricated clearances), and the right flipper has `placement.mirror: true`. All profiles are `make: "purchased"` and carry no export-support fields; export support comes from the app-owned part-type table.
-- [examples/slingshot-target-lane-v2.json](examples/slingshot-target-lane-v2.json) — an original design using `slingshot_left`, `slingshot_right`, `target_left`, `target_right` and `rollover_lane`. Board outline, placements and rotations use `source: "design"`; the slingshot profile is `make: "custom"` with `design` geometry and a CCW footprint polygon; purchased profiles use placeholder geometry with through holes that have no `depth` and face fields (`top` or `bottom` as appropriate), and the flipper clearance is `null`. Profiles have no `mpf` blocks; slingshot, target and rollover export support is supplied by the app-owned table for the #6 build (each mapping must be proven by an MPF test before release).
+- [examples/slingshot-target-lane-v2.json](examples/slingshot-target-lane-v2.json) — an original design using `slingshot_left`, `slingshot_right`, `target_left`, `target_right` and `rollover_lane`, each with a scoring rule, plus `bumper_1`. Board outline, placements and rotations use `source: "design"`; the slingshot profile is `make: "custom"` with `design` geometry and a CCW footprint polygon; purchased profiles use placeholder geometry with through holes that have no `depth` and face fields (`top` or `bottom` as appropriate), and the flipper clearance is `null`. Profiles have no `mpf` blocks; slingshot, target and rollover export support is supplied by the app-owned table for the #6 build (each mapping must be proven by an MPF test before release).
 
 ## Decisions
 

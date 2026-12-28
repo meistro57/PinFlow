@@ -2,6 +2,8 @@
 
 Guidance for agents working in PinFlow, a browser-based pinball playfield designer that exports Mission Pinball Framework (MPF) configs. Status: pre-alpha. Current scope is a single vertical slice: design one table, run it on a virtual bench, export to MPF. Everything else in `ROADMAP.md` is planned, not implemented.
 
+A task is finished only when its branch is pushed and its PR is open. "No merges" does not mean "no commits".
+
 ## Commands
 
 ```bash

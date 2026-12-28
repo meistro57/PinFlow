@@ -2,7 +2,8 @@
 
 import { BALL_DIAMETER, MAX_PLAYFIELD_IN } from '../machine.js';
 import { inch } from '../../util.js';
-import { localToBoard, measureValue, resolvePart, sweepTip } from './geometry.js';
+import { localToBoard, measureValue, resolvePart, shooterLane, sweepTip } from './geometry.js';
+import { isScoringType } from './model.js';
 
 const SOURCES = ['placeholder', 'design', 'datasheet', 'measured'];
 const BLOCKS = ['footprint', 'mounting', 'clearance', 'movingEnvelope'];
@@ -816,7 +817,9 @@ function validateParts(project, profiles, boardInfo, errors, warnings) {
 function validateRules(project, parts, errors) {
   const rules = Array.isArray(project.rules) ? project.rules : [];
   if (!Array.isArray(project.rules)) errors.push('rules: must be a list');
-  const bumperIds = new Set(parts.filter((p) => isObject(p) && p.type === 'bumper' && typeof p.id === 'string').map((p) => p.id));
+  const scoringIds = new Set(parts
+    .filter((p) => isObject(p) && isScoringType(p.type) && typeof p.id === 'string')
+    .map((p) => p.id));
   const ruleIds = new Set();
   const triggers = new Set();
   rules.forEach((rule, i) => {
@@ -829,8 +832,8 @@ function validateRules(project, parts, errors) {
     if (!idOk(rule.id)) errors.push(`Bad rule id "${String(rule.id)}" (use a-z, 0-9, _)`);
     else if (ruleIds.has(rule.id)) errors.push(`Duplicate rule id "${rule.id}"`);
     if (typeof rule.id === 'string') ruleIds.add(rule.id);
-    const knownBumper = typeof rule.when === 'string' && bumperIds.has(rule.when);
-    if (!knownBumper) errors.push(`${id}: "${String(rule.when)}" is not a bumper`);
+    const knownPart = typeof rule.when === 'string' && scoringIds.has(rule.when);
+    if (!knownPart) errors.push(`${id}: "${String(rule.when)}" is not a bumper, slingshot, target or rollover`);
     else if (triggers.has(rule.when)) errors.push(`${id}: ${rule.when} already has a rule`);
     else triggers.add(rule.when);
     if (!isInt(rule.addScore) || rule.addScore < 0) {
@@ -874,6 +877,19 @@ function validateInitialState(project, parts, names, errors, warnings) {
     if (home === 0) errors.push(`Trough ${trough.id} starts with no balls; close at least one trough switch`);
     else if (home > installed) errors.push(`Trough ${trough.id} starts with ${home} balls, machine has ${installed} installed`);
     else if (home !== installed) warnings.push(`${home} of ${installed} balls start in the trough`);
+  }
+}
+
+function validateShooterLane(project, parts, warnings) {
+  const lane = shooterLane(project);
+  if (!lane) return;
+  for (const part of parts) {
+    if (!isObject(part) || part.type === 'plunger' || !isObject(part.placement)) continue;
+    const bounds = partFootprintBounds(project, part);
+    if (!bounds) continue;
+    const overlaps = bounds.minX < lane.maxX - 1e-9 && bounds.maxX > lane.minX + 1e-9
+      && bounds.minY < lane.maxY - 1e-9 && bounds.maxY > lane.minY + 1e-9;
+    if (overlaps) warnings.push(`${partIdOf(part)}: crosses the shooter lane`);
   }
 }
 
@@ -936,6 +952,7 @@ export function validateV2(project) {
     validateBlindDepths(project, boardInfo, errors);
     validateRules(project, parts, errors);
     validateInitialState(project, parts, names, errors, warnings);
+    validateShooterLane(project, parts, warnings);
     validateGeometryWarnings(project, parts, errors, warnings);
   } catch (err) {
     errors.push(`Validation failed: ${err && err.message ? err.message : String(err)}`);

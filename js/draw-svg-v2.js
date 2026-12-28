@@ -1,6 +1,6 @@
 // Plan view for v2 projects: representative colors, labels outside parts, unknown geometry dashed with light fill.
 import { ftIn, inch, esc } from './util.js';
-import { boardExtents, localToBoard, measureValue, resolvePart } from './domain/v2/geometry.js';
+import { boardExtents, localToBoard, measureValue, resolvePart, shooterLane } from './domain/v2/geometry.js';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const has = (obj, key) => isObject(obj) && Object.prototype.hasOwnProperty.call(obj, key);
@@ -166,26 +166,31 @@ function labelLinesFor(p, px, py) {
 function placeLabel(text, ownBounds, obstacles, placedLabels, W, L, S, options = {}) {
   const { lines, font, lineH, w, h } = text;
   if (!lines.length) return null;
+  if (w > W + 1e-9 || h > L + 1e-9) return null;
   const gap = 0.42;
   const cx = (ownBounds.minX + ownBounds.maxX) / 2;
   const cy = (ownBounds.minY + ownBounds.maxY) / 2;
+  const blocked = [...obstacles, ...placedLabels];
+  const inside = (r) => r.x >= -1e-9 && r.y >= -1e-9
+    && r.x + r.w <= W + 1e-9 && r.y + r.h <= L + 1e-9;
+  const free = (r) => inside(r) && !blocked.some((o) => rectsOverlap(r, o));
   if (options.side) {
     const y = options.side === 'top' ? ownBounds.maxY + gap : ownBounds.minY - gap - h;
-    if (y < 0 || y + h > L || w > W) return null;
+    if (y < -1e-9 || y + h > L + 1e-9) return null;
     const maxX = W - w;
+    if (maxX < -1e-9) return null;
     const base = Math.min(Math.max(cx - w / 2, 0), maxX);
-    const blocked = [...obstacles, ...placedLabels];
     const offsets = [0];
     for (let d = 0.1; d <= W; d += 0.1) offsets.push(d, -d);
     for (const off of offsets) {
       const x = Math.round((base + off) * 1e6) / 1e6;
       if (x < -1e-9 || x > maxX + 1e-9) continue;
       const rect = { x, y, w, h };
-      if (!blocked.some((o) => rectsOverlap(rect, o))) return { rect, lines, font, lineH };
+      if (free(rect)) return { rect, lines, font, lineH };
     }
     return null;
   }
-  const candidates = [
+  const near = [
     { x: cx - w / 2, y: ownBounds.maxY + gap },
     { x: cx - w / 2, y: ownBounds.minY - gap - h },
     { x: ownBounds.maxX + gap, y: cy - h / 2 },
@@ -195,20 +200,30 @@ function placeLabel(text, ownBounds, obstacles, placedLabels, W, L, S, options =
     { x: ownBounds.maxX - w, y: ownBounds.minY - gap - h },
     { x: ownBounds.minX, y: ownBounds.minY - gap - h },
   ].map((r) => ({ ...r, w, h }));
-  const blocked = [...obstacles, ...placedLabels];
-  const inside = (r) => r.x >= 0 && r.y >= 0 && r.x + r.w <= W && r.y + r.h <= L;
-  const ordered = [...candidates].sort((a, b) => Number(inside(b)) - Number(inside(a)));
-  for (const rect of ordered) {
-    if (!blocked.some((o) => rectsOverlap(rect, o))) return { rect, lines, font, lineH };
+  for (const rect of near) {
+    if (free(rect)) return { rect, lines, font, lineH };
   }
+  const maxX = W - w;
+  const maxY = L - h;
+  if (maxX < -1e-9 || maxY < -1e-9) return null;
+  const step = 0.25;
+  const xs = [];
+  for (let x = 0; x <= maxX + 1e-9; x += step) xs.push(Math.round(x * 1e6) / 1e6);
+  if (!xs.length || maxX - xs[xs.length - 1] > 1e-9) xs.push(Math.round(maxX * 1e6) / 1e6);
+  const ys = [];
+  for (let y = 0; y <= maxY + 1e-9; y += step) ys.push(Math.round(y * 1e6) / 1e6);
+  if (!ys.length || maxY - ys[ys.length - 1] > 1e-9) ys.push(Math.round(maxY * 1e6) / 1e6);
   let best = null;
-  let bestScore = Infinity;
-  for (const rect of ordered) {
-    let score = 0;
-    for (const o of blocked) score += overlapArea(rect, o);
-    if (score < bestScore) { bestScore = score; best = { rect, lines, font, lineH }; }
+  let bestDist = Infinity;
+  for (const y of ys) {
+    for (const x of xs) {
+      const rect = { x, y, w, h };
+      if (!free(rect)) continue;
+      const dist = Math.hypot(x + w / 2 - cx, y + h / 2 - cy);
+      if (dist < bestDist - 1e-9) { bestDist = dist; best = rect; }
+    }
   }
-  return best;
+  return best ? { rect: best, lines, font, lineH } : null;
 }
 
 function measureLabel(lines, S) {
@@ -223,6 +238,7 @@ export function drawSvgV2(m, { selected = null, grid = false, dimensions = true 
   const extents = boardExtents(m.board) || { width: 20.25, length: 42 };
   const W = extents.width;
   const L = extents.length;
+  const lane = shooterLane(m);
   const X = (x) => ((x + pad) * S).toFixed(1);
   const Y = (y) => ((L - y + pad) * S).toFixed(1);
   const pts = (points) => points.map((p) => `${X(p.x)},${Y(p.y)}`).join(' ');
@@ -293,12 +309,14 @@ export function drawSvgV2(m, { selected = null, grid = false, dimensions = true 
     if (p.type === 'plunger' && origin) {
       const fp = resolved && isObject(resolved.footprint) ? resolved.footprint : null;
       const width = fp && fp.shape === 'rect' ? measureValue(fp.width) : null;
-      const laneX = origin.x - (width !== null && width > 0 ? width / 2 : 0) - 0.125;
-      const laneTop = L * 0.75;
+      const laneX = lane ? lane.lineX : origin.x - (width !== null && width > 0 ? width / 2 : 0) - 0.125;
+      const laneTop = lane ? lane.top : L * 0.75;
       isUnverified = partUnverified || isUnverifiedMeasure(fp && fp.width) || isUnverifiedMeasure(fp && fp.length);
       line(laneX, 0, laneX, laneTop, '#2b2418', 2);
       o.push(`<circle cx="${X(origin.x)}" cy="${Y(origin.y)}" r="${0.53125 * S}" fill="${isUnverified ? style.light : style.fill}" stroke="${style.stroke}" stroke-width="1.6"${isUnverified ? ' stroke-dasharray="7 4"' : ''} class="part-shape"/>`);
-      const laneRect = { x: laneX - 0.08, y: 0, w: 0.16, h: laneTop };
+      const laneRect = lane
+        ? { x: lane.minX, y: lane.minY, w: lane.width, h: lane.height }
+        : { x: laneX - 0.08, y: 0, w: 0.16, h: laneTop };
       obstacles.push(laneRect); allObstacles.push(laneRect);
       ownBounds = { minX: origin.x - 0.54, maxX: origin.x + 0.54, minY: origin.y - 0.54, maxY: origin.y + 0.54 };
       addObstacleBounds(ownBounds, 0.02);

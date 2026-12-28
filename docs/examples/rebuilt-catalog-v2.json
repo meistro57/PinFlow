@@ -469,7 +469,7 @@
       "pulseMs": 20,
       "placement": {
         "x": {
-          "value": 18.75,
+          "value": 15.5,
           "source": "design"
         },
         "y": {
@@ -494,7 +494,7 @@
       "pulseMs": 20,
       "placement": {
         "x": {
-          "value": 18.75,
+          "value": 15.5,
           "source": "design"
         },
         "y": {

@@ -1,7 +1,7 @@
 // PinFlow project -> Mission Pinball Framework config. Targets MPF 0.81.0 (requirements.txt).
 import { validate as validateV1, switchList as switchListV1 } from '../domain/machine.js';
 import { validateV2 } from '../domain/v2/validate.js';
-import { switchListV2 } from '../domain/v2/model.js';
+import { switchListV2, scoringSwitchId } from '../domain/v2/model.js';
 import { mpfSupportFor } from './support.js';
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -11,18 +11,29 @@ const blocked = (p, reason) => `MPF export blocked: ${p.id} (${p.type}, profile 
 function buildMpf(m, switchList) {
   const switches = [], coils = [], lights = [], flippers = [], autofire = [], devices = [], scoring = [], shows = [];
   const plunger = m.parts.find((p) => p.type === 'plunger');
+  const partById = new Map(m.parts.filter((p) => isObject(p) && typeof p.id === 'string').map((p) => [p.id, p]));
 
   const addCoil = (name, number, pulseMs, hold) => {
     coils.push(`  ${name}:`, `    number: ${number}`);
     if (pulseMs) coils.push(`    default_pulse_ms: ${pulseMs}`);
     if (hold) coils.push('    allow_enable: true');
   };
+  const addFlash = (p, switchId) => {
+    if (p.light === undefined) return;
+    lights.push(`  l_${p.id}:`, `    number: ${p.light}`, '    subtype: matrix');
+    shows.push(`  s_${switchId}_active:`, '    flash:', '      speed: 10', '      loops: 2',
+      '      show_tokens:', `        lights: l_${p.id}`);
+  };
 
   for (const s of switchList(m)) {
     switches.push(`  s_${s.id}:`, `    number: ${s.number}`);
     if (s.tags) switches.push(`    tags: ${s.tags}`);
   }
-  for (const r of m.rules) scoring.push(`  s_${r.when}_active:`, `    score: ${r.addScore}`);
+  for (const r of m.rules) {
+    const part = partById.get(r.when);
+    const switchId = part ? scoringSwitchId(part) : r.when;
+    scoring.push(`  s_${switchId}_active:`, `    score: ${r.addScore}`);
+  }
 
   for (const p of m.parts) {
     switch (p.type) {
@@ -34,18 +45,19 @@ function buildMpf(m, switchList) {
         break;
       case 'bumper':
         addCoil(`c_${p.id}`, p.coil, p.pulseMs);
-        lights.push(`  l_${p.id}:`, `    number: ${p.light}`, '    subtype: matrix');
+        addFlash(p, scoringSwitchId(p));
         autofire.push(`  a_${p.id}:`, `    coil: c_${p.id}`, `    switch: s_${p.id}`);
-        shows.push(`  s_${p.id}_active:`, '    flash:', '      speed: 10', '      loops: 2',
-          '      show_tokens:', `        lights: l_${p.id}`);
         break;
       case 'slingshot':
         addCoil(`c_${p.id}`, p.coil, p.pulseMs);
         autofire.push(`  a_${p.id}:`, `    coil: c_${p.id}`, `    switch: s_${p.id}_switch`);
-        if (p.light !== undefined) lights.push(`  l_${p.id}:`, `    number: ${p.light}`, '    subtype: matrix');
+        addFlash(p, scoringSwitchId(p));
+        break;
+      case 'target':
+        addFlash(p, scoringSwitchId(p));
         break;
       case 'rollover':
-        if (p.light !== undefined) lights.push(`  l_${p.id}:`, `    number: ${p.light}`, '    subtype: matrix');
+        addFlash(p, scoringSwitchId(p));
         break;
       case 'plunger':
         devices.push(`  bd_${p.id}:`, `    ball_switches: s_${p.id}_lane`, '    mechanical_eject: true',

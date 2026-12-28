@@ -234,3 +234,39 @@ export function footprintOffsetBounds(project, part) {
   }
   return null;
 }
+
+/**
+ * The shooter lane beside the plunger: a vertical strip along the right side
+ * of the playfield, from the bottom edge up to 75% of the board length.
+ * It follows the plunger, so moving the plunger moves the lane.
+ */
+export function shooterLane(project) {
+  if (!project || !Array.isArray(project.parts)) return null;
+  const extents = boardExtents(project.board);
+  if (!extents || !(extents.width > 0) || !(extents.length > 0)) return null;
+  const plunger = project.parts.find((part) => part && part.type === 'plunger'
+    && part.placement && typeof part.placement === 'object');
+  if (!plunger) return null;
+  const x = measureValue(plunger.placement.x);
+  const y = measureValue(plunger.placement.y);
+  if (x === null || y === null) return null;
+  const resolved = resolvePart(project, plunger);
+  const footprint = resolved && resolved.footprint && resolved.footprint.shape === 'rect' ? resolved.footprint : null;
+  const width = footprint ? measureValue(footprint.width) : null;
+  const laneWidth = width !== null && width > 0 ? width : 0;
+  const lineX = x - laneWidth / 2 - 0.125;
+  const top = extents.length * 0.75;
+  const minX = lineX;
+  const maxX = Math.max(minX + 0.08, Math.min(extents.width, x + laneWidth / 2));
+  return {
+    lineX,
+    top,
+    minX,
+    maxX,
+    minY: 0,
+    maxY: top,
+    width: maxX - minX,
+    height: top,
+    plungerId: typeof plunger.id === 'string' ? plunger.id : null,
+  };
+}

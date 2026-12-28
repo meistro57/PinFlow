@@ -1,0 +1,122 @@
+[
+  {
+    "do": "start",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 0
+    }
+  },
+  {
+    "do": "plunge",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 0
+    }
+  },
+  {
+    "do": "hit",
+    "part": "bumper_1",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 100
+    }
+  },
+  {
+    "do": "hit",
+    "part": "slingshot_left",
+    "switch": "slingshot_left_switch",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 210
+    }
+  },
+  {
+    "do": "hit",
+    "part": "slingshot_right",
+    "switch": "slingshot_right_switch",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 330
+    }
+  },
+  {
+    "do": "hit",
+    "part": "target_left",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 460
+    }
+  },
+  {
+    "do": "hit",
+    "part": "target_right",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 600
+    }
+  },
+  {
+    "do": "hit",
+    "part": "rollover_lane",
+    "expect": {
+      "playing": true,
+      "ball": 1,
+      "score": 750
+    }
+  },
+  {
+    "do": "drain",
+    "expect": {
+      "playing": true,
+      "ball": 2,
+      "score": 750
+    }
+  },
+  {
+    "do": "plunge",
+    "expect": {
+      "playing": true,
+      "ball": 2,
+      "score": 750
+    }
+  },
+  {
+    "do": "hit",
+    "part": "rollover_lane",
+    "expect": {
+      "playing": true,
+      "ball": 2,
+      "score": 900
+    }
+  },
+  {
+    "do": "drain",
+    "expect": {
+      "playing": true,
+      "ball": 3,
+      "score": 900
+    }
+  },
+  {
+    "do": "plunge",
+    "expect": {
+      "playing": true,
+      "ball": 3,
+      "score": 900
+    }
+  },
+  {
+    "do": "drain",
+    "expect": {
+      "playing": false,
+      "score": 900
+    }
+  }
+]

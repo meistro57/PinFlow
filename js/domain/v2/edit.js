@@ -3,7 +3,8 @@
 // so a failed edit leaves the project untouched.
 
 import { validateV2 } from './validate.js';
-import { boardExtents, footprintOffsetBounds, measureValue } from './geometry.js';
+import { boardExtents, footprintOffsetBounds, measureValue, shooterLane } from './geometry.js';
+import { isScoringType } from './model.js';
 
 export const SNAP_STEPS = [1, 0.5, 0.25, 0.125, 0.0625];
 export const DEFAULT_SNAP = 0.125;
@@ -253,6 +254,16 @@ function boundsOverlapWithGap(a, b, gap) {
     && a.minY - gap < b.maxY - EPS && a.maxY + gap > b.minY + EPS;
 }
 
+function laneObstacle(project) {
+  const lane = shooterLane(project);
+  return lane ? { minX: lane.minX, maxX: lane.maxX, minY: lane.minY, maxY: lane.maxY } : null;
+}
+
+function overlapsLane(bounds, lane) {
+  return !!lane && bounds.minX < lane.maxX - EPS && bounds.maxX > lane.minX + EPS
+    && bounds.minY < lane.maxY - EPS && bounds.maxY > lane.minY + EPS;
+}
+
 function existingBounds(project, excludeIds = new Set()) {
   const out = [];
   for (const part of project.parts || []) {
@@ -318,6 +329,7 @@ function findClearPosition(draft, part, step, options = {}) {
   xs = [...xs].sort((a, c) => Math.abs(a - desiredX) - Math.abs(c - desiredX));
   ys = [...ys].sort((a, c) => Math.abs(a - desiredY) - Math.abs(c - desiredY));
   const occupied = existingBounds(draft);
+  const lane = laneObstacle(draft);
   const baseline = validateV2(draft);
   const baselineErrors = baseline.errors;
   const baselineWarnings = new Set(baseline.warnings);
@@ -350,6 +362,7 @@ function findClearPosition(draft, part, step, options = {}) {
             minX: x + b.minX, maxX: x + b.maxX,
             minY: y + b.minY, maxY: y + b.maxY,
           };
+          if (overlapsLane(abs, lane)) continue;
           if (occupied.some((o) => boundsOverlapWithGap(abs, o, gap))) continue;
           candidate.placement.x = designMeasure(x);
           candidate.placement.y = designMeasure(y);
@@ -374,10 +387,46 @@ function findClearPosition(draft, part, step, options = {}) {
 }
 
 function addRuleForPart(draft, part) {
-  if (part.type !== 'bumper') return null;
+  if (!isScoringType(part.type)) return null;
   const rule = { id: uniqueRuleId(draft, `${part.id}_score`), when: part.id, addScore: 100 };
   draft.rules.push(rule);
   return rule;
+}
+
+export function ruleForPart(project, id) {
+  if (!isObject(project) || !Array.isArray(project.rules)) return null;
+  return project.rules.find((rule) => isObject(rule) && rule.when === id) || null;
+}
+
+export function addPartRule(project, id, addScore = 100) {
+  const draft = clone(project);
+  if (!Array.isArray(draft.rules)) draft.rules = [];
+  const part = Array.isArray(draft.parts) ? draft.parts.find((p) => isObject(p) && p.id === id) : null;
+  if (!part) return { ok: false, error: 'Pick a part to score' };
+  if (!isScoringType(part.type)) return { ok: false, error: `${part.type} parts cannot score` };
+  if (ruleForPart(draft, id)) return { ok: false, error: `${id} already has a rule` };
+  if (!Number.isSafeInteger(addScore) || addScore < 0) return { ok: false, error: 'Enter a whole number of points, 0 or more' };
+  const rule = { id: uniqueRuleId(draft, `${id}_score`), when: id, addScore };
+  draft.rules.push(rule);
+  return finish(project, draft, { ruleId: rule.id });
+}
+
+export function setPartRuleScore(project, id, addScore) {
+  if (!Number.isSafeInteger(addScore) || addScore < 0) return { ok: false, error: 'Enter a whole number of points, 0 or more' };
+  const draft = clone(project);
+  const rule = Array.isArray(draft.rules) ? draft.rules.find((r) => isObject(r) && r.when === id) : null;
+  if (!rule) return { ok: false, error: `${id} has no scoring rule` };
+  rule.addScore = addScore;
+  return finish(project, draft, { ruleId: rule.id });
+}
+
+export function removePartRule(project, id) {
+  const draft = clone(project);
+  if (!Array.isArray(draft.rules)) return { ok: false, error: `${id} has no scoring rule` };
+  const before = draft.rules.length;
+  draft.rules = draft.rules.filter((rule) => !(isObject(rule) && rule.when === id));
+  if (draft.rules.length === before) return { ok: false, error: `${id} has no scoring rule` };
+  return finish(project, draft, { removed: [id] });
 }
 
 function addActiveSwitchNames(draft, names) {
@@ -492,6 +541,7 @@ function findGroupOffset(draft, clones, step) {
   if (minX > maxX + EPS || minY > maxY + EPS) return null;
   const cloneIds = new Set(clones.map((p) => p.id));
   const obstacles = existingBounds(draft, cloneIds);
+  const lane = laneObstacle(draft);
   const candidateSteps = [step, 0.25, 0.125, 0.0625].filter((s, i, arr) => SNAP_STEPS.includes(s) && arr.indexOf(s) === i);
   for (const gap of [MIN_FOOTPRINT_GAP, 0]) {
     for (const s of candidateSteps) {
@@ -517,6 +567,7 @@ function findGroupOffset(draft, clones, step) {
               minX: entry.x + dx + entry.b.minX, maxX: entry.x + dx + entry.b.maxX,
               minY: entry.y + dy + entry.b.minY, maxY: entry.y + dy + entry.b.maxY,
             };
+            if (overlapsLane(abs, lane)) return true;
             return obstacles.some((o) => boundsOverlapWithGap(abs, o, gap));
           });
           if (bad) continue;

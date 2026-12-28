@@ -96,6 +96,30 @@ class TestSlingshotTargetLaneV2(MpfGameTestCase):
         self.release_switch_and_run("s_plunger_lane", 0)
         self.advance_time_and_run(10)
 
+    def step(self, action):
+        if action["do"] == "start":
+            self.hit_and_release_switch("s_start")
+        elif action["do"] == "plunge":
+            self.release_switch_and_run("s_plunger_lane", 0)
+        elif action["do"] == "hit":
+            self.hit_and_release_switch("s_" + action.get("switch", action["part"]))
+        elif action["do"] == "drain":
+            self._drain_trough()
+            return
+        self.advance_time_and_run(10)
+
+    def test_all_parts_scenario_matches_bench(self):
+        with open(os.path.join(ROOT, "test", "scenarios", "all-parts.json"), encoding="utf-8") as f:
+            steps = json.load(f)
+        for number, action in enumerate(steps, 1):
+            with self.subTest(step=number, action=action["do"]):
+                self.step(action)
+                expect = action["expect"]
+                self.assertEqual(expect["playing"], self.machine.game is not None)
+                if expect["playing"]:
+                    self.assertBallNumber(expect["ball"])
+                    self.assertPlayerVarEqual(expect["score"], "score")
+
     def _drain_trough(self):
         empty = [name for name in ("s_trough_1", "s_trough_2", "s_trough_3")
                  if not self.machine.switch_controller.is_active(self.machine.switches[name])]
