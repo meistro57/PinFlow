@@ -6,11 +6,12 @@ import { newBench, act } from './domain/bench.js';
 import { exportMpf } from './mpf/export.js';
 import { drawSvg, SCALE, PAD } from './draw-svg.js';
 import { zip } from './zip.js';
+import { VERSION } from './version.js';
+import { changelogHtml } from './changelog.js';
 
 const KEY = 'pinflow.machine';
 const BACKUP_KEY = 'pinflow.machine.backup';
 const PREFS_KEY = 'pinflow.prefs';
-const VERSION = '0.1.0';
 const $ = (id) => document.getElementById(id);
 const sheet = $('sheet'), panel = $('panel');
 let machine, selected = null, undo = [], redo = [];
@@ -294,7 +295,8 @@ const MENUS = [
   ] },
   { name: 'Help', items: [
     ['Quick guide', openGuide, 'help'],
-    ['About PinFlow', openAbout, 'file'],
+    ["What's new", openChangelog, 'file'],
+    ['About PinFlow', openAbout, 'help'],
   ] },
 ];
 function buildMenus() {
@@ -328,6 +330,15 @@ function buildMenus() {
     });
   });
   document.addEventListener('click', () => els.forEach((x) => x.classList.remove('open')));
+}
+async function openChangelog() {
+  const api = openDialog({ title: `PinFlow v${VERSION}`, body: '<div class="md">Loading…</div>' });
+  const body = api.root.querySelector('.md');
+  try {
+    const res = await fetch('CHANGELOG.md', { cache: 'no-cache' });
+    if (!res.ok) throw new Error(res.status);
+    body.innerHTML = changelogHtml(await res.text());
+  } catch { body.innerHTML = '<p>Could not load the changelog. <a href="https://github.com/meistro57/PinFlow/blob/main/CHANGELOG.md" target="_blank" rel="noopener">Read it on GitHub</a>.</p>'; }
 }
 function openAbout() {
   openDialog({
@@ -382,7 +393,9 @@ $('ptabs').addEventListener('click', (e) => { const b = e.target.closest('[data-
 $('sumTabs').addEventListener('click', (e) => { const b = e.target.closest('[data-sumtab]'); if (b) setSumTab(b.dataset.sumtab); });
 $('checksChip').onclick = () => { setSumTab('checks'); $('app').classList.add('show-summary'); };
 $('statsChip').onclick = () => $('app').classList.toggle('show-summary');
-$('appVersion').onclick = openAbout;
+$('appVersion').textContent = `v${VERSION}`;
+$('appVersion').setAttribute('aria-label', `PinFlow version ${VERSION}, what's new`);
+$('appVersion').onclick = openChangelog;
 $('bStart').onclick = () => benchDo({ do: 'start' });
 $('bPlunge').onclick = () => benchDo({ do: 'plunge' });
 $('bDrain').onclick = () => benchDo({ do: 'drain' });
