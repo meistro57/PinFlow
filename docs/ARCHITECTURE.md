@@ -1,6 +1,15 @@
 # Architecture proposal
 
-This document records provisional design boundaries, not implemented software.
+This document records provisional design boundaries. Mission 001 implements a thin slice of the first five layers:
+
+| Layer | Code |
+| --- | --- |
+| Studio UI | `index.html`, `js/app.js`, `js/draw-svg.js` |
+| Project domain, validator | `js/domain/machine.js` |
+| Virtual bench | `js/domain/bench.js` |
+| MPF adapter (export only) | `js/mpf/export.js` |
+
+The domain modules never import the UI or MPF code.
 
 ## Layers
 
@@ -30,13 +39,17 @@ No simulation action automatically becomes a real coil actuation. Reset, crash, 
 
 ## Decisions still open
 
-- UI stack and packaging, with Linux as a practical initial development target.
-- MPF version and exact supported export surface.
+- Desktop packaging, if wanted.
 - Controller profiles and custom MCU protocol, if necessary.
 - Media controller and transport compatibility.
 - Licensing and source attribution of third-party assets.
 
 Prefer upstream extension points over maintaining a fork of MPF. Keep third-party code, examples and assets properly attributed.
+
+## Decisions made
+
+- **UI: plain ES modules and SVG on FlowCore, with no build step.** It matches the other Flow apps, runs from a static server or GitHub Pages, and has no packages to keep current.
+- **MPF 0.81.0**, pinned in `requirements.txt`. The export surface is listed in [PROJECT-FORMAT.md](PROJECT-FORMAT.md).
 
 ## Verification strategy
 

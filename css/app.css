@@ -1,0 +1,40 @@
+/* Flow family look: navy chrome, white drawing sheet, blueprint-blue selection. Navy and amber come from assets/pinflow-logo.svg. */
+:root { --bg:#eef0f2; --sheet:#fff; --ink:#15181c; --ink-2:#4f5761; --line:#c9ced4; --chrome:#101923; --accent:#ffbd54; --blue:#2b6cb0; --fail:#b42323; --warn:#8a5608; --ok:#256b40; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); font: 15px/1.45 Barlow, system-ui, 'Segoe UI', sans-serif; }
+button, input { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+h2 { margin: 0 0 8px; font-size: 16px; } h2::first-letter { text-transform: uppercase; }
+header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 14px; background: var(--chrome); color: #e9ebee; }
+header strong { font-size: 19px; } header strong b { color: var(--accent); }
+header input { flex: 1 1 160px; background: #1a2d39; border: 1px solid #334553; border-radius: 6px; padding: 7px 10px; }
+.btn { border: 1px solid var(--line); background: var(--sheet); color: var(--ink); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; }
+main { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 340px; }
+#sheet { min-height: 0; padding: 12px; display: flex; justify-content: center; }
+#sheet svg { width: 100%; height: 100%; user-select: none; }
+#sheet [data-id] { cursor: grab; touch-action: none; }
+aside { overflow: auto; background: var(--sheet); border-left: 1px solid var(--line); }
+section { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+#parts, #hits { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+#parts button, #hits button { border: 1px solid var(--line); background: none; border-radius: 6px; padding: 5px 9px; cursor: pointer; }
+#parts button[aria-pressed=true] { border-color: var(--blue); background: #e6f0fa; }
+.fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; align-items: end; }
+.fields label { font-size: 13px; color: var(--ink-2); }
+.fields input { width: 100%; margin-top: 3px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font-size: 15px; background: var(--sheet); }
+.hint { margin: 0; color: var(--ink-2); }
+#checks { margin: 0; padding-left: 18px; } .fail { color: var(--fail); } .warn { color: var(--warn); } .ok { color: var(--ok); }
+dialog { border: 0; border-radius: 10px; padding: 0; width: min(440px, 92vw); } dialog::backdrop { background: rgb(0 0 0 / .4); }
+.dlg-h, .dlg-f { display: flex; gap: 8px; justify-content: space-between; align-items: center; padding: 12px 16px; } .dlg-f { justify-content: flex-end; } .dlg-b { padding: 0 16px; }
+.x-btn { border: 0; background: none; font-size: 22px; cursor: pointer; }
+#toast { position: fixed; bottom: 20px; left: 50%; translate: -50%; background: var(--chrome); color: #fff; padding: 10px 16px; border-radius: 8px; opacity: 0; pointer-events: none; transition: opacity .2s; } #toast.show { opacity: 1; }
+#hits button:disabled { opacity: .45; cursor: default; }
+.mode { display: flex; } .mode button { border: 1px solid #45616f; background: none; color: #b6c9d4; padding: 6px 14px; cursor: pointer; } .mode button:first-child { border-radius: 6px 0 0 6px; } .mode button:last-child { border-radius: 0 6px 6px 0; border-left: 0; } .mode button[aria-pressed=true] { background: #1a2d39; color: #fff; font-weight: 600; }
+.bench, .testing .design { display: none; } .testing .bench { display: block; } .testing #sheet [data-id] { cursor: pointer; }
+.testing #undo, .testing #redo { display: none; }
+.readout { background: var(--chrome); color: var(--accent); border-radius: 8px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; } .readout output { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; } .readout span { color: #b6c9d4; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; } .bench .hint { margin: 10px 0; }
+#events { list-style: none; margin: 0; padding: 0; font-variant-numeric: tabular-nums; } #events time { display: inline-block; width: 64px; color: var(--ink-2); }
+@media (max-width: 800px) { main { display: block; overflow: auto; } #sheet { height: 75vh; } aside { border: 0; overflow: visible; } }

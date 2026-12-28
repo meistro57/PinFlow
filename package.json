@@ -1,0 +1,10 @@
+{
+  "name": "pinflow",
+  "version": "0.1.0",
+  "description": "Pinball playfield designer that exports to Mission Pinball Framework",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs projects/tiny-table.json build/tiny-table",
+    "test": "node --test test/*.test.mjs"
+  }
+}
