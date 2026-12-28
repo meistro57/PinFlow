@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PinFlow</title>
+<meta name="description" content="Design a pinball playfield to scale and export it to Mission Pinball Framework.">
+<link rel="stylesheet" href="css/app.css">
+<link rel="icon" href="assets/pinflow-icon.svg">
+</head>
+<body>
+<header>
+  <img src="assets/pinflow-icon.svg" alt="" width="32" height="32"><strong>Pin<b>Flow</b></strong>
+  <span class="mode"><button id="mDesign" aria-pressed="true">Design</button><button id="mTest" aria-pressed="false">Test</button></span>
+  <input id="name" aria-label="Machine name" spellcheck="false">
+  <button class="btn" id="undo">Undo</button><button class="btn" id="redo">Redo</button>
+  <button class="btn" id="open">Open</button><button class="btn" id="save">Save file</button>
+  <button class="btn" id="reset">Start over</button>
+  <button class="btn primary" id="export">Export to MPF</button>
+</header>
+<main>
+  <div id="sheet" aria-label="Playfield drawing"></div>
+  <aside>
+    <section class="design"><h2>Parts</h2><div id="parts"></div><button class="btn" id="add">Add bumper</button></section>
+    <section id="panel" class="design"></section>
+    <section class="design"><h2>Checks</h2><ul id="checks"></ul></section>
+    <section class="bench"><h2>Virtual bench</h2>
+      <div class="readout"><output id="score">0</output><span id="ball"></span></div>
+      <div class="row"><button class="btn primary" id="bStart">Start</button><button class="btn" id="bPlunge">Plunge</button><button class="btn" id="bDrain">Drain</button><button class="btn" id="bReset">Reset</button></div>
+      <p class="hint">Hit a bumper here or on the playfield. Simulation only.</p><div id="hits"></div></section>
+    <section class="bench"><h2>Event history</h2><ol id="events"></ol></section>
+  </aside>
+</main>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

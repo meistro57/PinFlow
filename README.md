@@ -10,7 +10,7 @@ PinFlow is an open-source project to build a visual design and control studio fo
 
 [Roadmap](ROADMAP.md) · [Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Issues](https://github.com/meistro57/PinFlow/issues) · [FlowCore](https://meistro57.github.io/FlowCore/)
 
-> **Project status: inception / pre-alpha.** This repository currently contains project documentation and branding. The studio, simulation, exporters and physical hardware integration described below are planned, not implemented. There is no runnable release yet.
+> **Project status: pre-alpha.** The first vertical slice runs: a small playfield designer, a virtual bench and an MPF export, all in simulation. Everything else described below is planned, not implemented. There is no release yet, and no physical hardware support.
 
 ## Why PinFlow?
 
@@ -54,7 +54,48 @@ flowchart TD
 
 ## Getting started
 
-For now, read the [roadmap](ROADMAP.md), [architecture](docs/ARCHITECTURE.md), and [MPF documentation](https://missionpinball.org/). Development setup instructions will be added alongside the first runnable prototype.
+### Design and test a table
+
+You need Python 3 and a browser.
+
+```bash
+python3 serve.py
+```
+
+Open http://localhost:8094. **Design** lays out the playfield in feet and inches. **Test** is the virtual bench: start a game, plunge, hit bumpers, drain, and watch the score and event history. Work saves in the browser; **Save file** and **Open** move projects around. **Export to MPF** downloads a machine folder as a zip.
+
+### Run it in MPF
+
+PinFlow targets **MPF 0.81.0**, which needs Python 3.10 to 3.14. `npm` needs Node 18 or newer; there are no packages to install.
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+npm run build
+cd build/tiny-table && ../../.venv/bin/mpf game -b
+```
+
+That runs the starter table on MPF's virtual platform with no media controller. Press `Ctrl+C` to stop.
+
+### Tests
+
+```bash
+npm test
+npm run build
+.venv/bin/python test/test_mpf.py
+```
+
+`test/scenarios/tiny-table.json` is played through both the bench and MPF, step by step.
+
+### Current limits
+
+- No ball physics. The bench simulates switches, not a moving ball.
+- One player and simple bumper scoring. The bench is only known to match MPF for the tested scenario.
+- Bumpers are the only part you can add or remove.
+- Coil pulse times and wiring numbers are placeholders, not tuned or rated values.
+- Developed and tested on Linux. Windows and macOS are untested.
+
+See the [project format](docs/PROJECT-FORMAT.md), [roadmap](ROADMAP.md) and [architecture](docs/ARCHITECTURE.md).
 
 ## Safety by design
 
@@ -65,7 +106,7 @@ PinFlow must default to simulation. A host application, AI model or remote reque
 - [Mission Pinball Framework](https://github.com/missionpinball/mpf) — upstream game engine.
 - [MPF examples](https://github.com/missionpinball/mpf-examples) — reference configurations.
 - [StageMind](https://github.com/meistro57/StageMind) — potential future show and narrative integration.
-- [FlowCore](https://meistro57.github.io/FlowCore/) — Flow family hub.
+- [FlowCore](https://meistro57.github.io/FlowCore/) — Flow family hub and the shared base, synced into `vendor/flowcore` and `tools/flowcore`. Change it there, not here.
 
 PinFlow is an independent project; it is not an official Mission Pinball project or endorsed by MPF.
 

@@ -1,14 +1,14 @@
 # PinFlow roadmap
 
-Status: **pre-alpha / planning**. Version numbers are proposed milestone targets, not releases or delivery promises. Complete a milestone only when its acceptance criteria are met.
+Status: **pre-alpha**. Version numbers are proposed milestone targets, not releases or delivery promises. Complete a milestone only when its acceptance criteria are met.
 
 ## v0.1 — Foundation and virtual bench
 
-- [ ] Select and document supported MPF version, Python environment and host targets.
-- [ ] Define versioned machine-project schema with switches, lamps, coils, modes and logical IDs.
-- [ ] Create a desktop-friendly local workspace, project save/load, and validation.
-- [ ] Provide a virtual switch-to-score demo with event timeline and reset.
-- [ ] Export a minimal MPF example and prove that it loads under the pinned MPF version.
+- [x] Select and document supported MPF version, Python environment and host targets.
+- [ ] Define versioned machine-project schema with switches, lamps, coils, modes and logical IDs. *(v1 covers everything but modes.)*
+- [x] Create a desktop-friendly local workspace, project save/load, and validation.
+- [x] Provide a virtual switch-to-score demo with event timeline and reset.
+- [x] Export a minimal MPF example and prove that it loads under the pinned MPF version.
 - [ ] Establish automated tests and CI; no physical I/O.
 
 **Gate:** fresh checkout can run the demo, validate a project, export and test an MPF configuration without hardware.
