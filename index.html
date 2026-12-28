@@ -3,36 +3,110 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PinFlow</title>
+<title>PinFlow — playfield designer</title>
 <meta name="description" content="Design a pinball playfield to scale and export it to Mission Pinball Framework.">
 <link rel="stylesheet" href="css/app.css">
 <link rel="icon" href="assets/pinflow-icon.svg">
 </head>
 <body>
-<header>
-  <img src="assets/pinflow-icon.svg" alt="" width="32" height="32"><strong>Pin<b>Flow</b></strong>
-  <span class="mode"><button id="mDesign" aria-pressed="true">Design</button><button id="mTest" aria-pressed="false">Test</button></span>
-  <input id="name" aria-label="Machine name" spellcheck="false">
-  <button class="btn" id="undo">Undo</button><button class="btn" id="redo">Redo</button>
-  <button class="btn" id="open">Open</button><button class="btn" id="save">Save file</button>
-  <button class="btn" id="reset">Start over</button>
-  <button class="btn primary" id="export">Export to MPF</button>
+<header class="topbar">
+  <div class="brand" aria-label="PinFlow">
+    <img src="assets/pinflow-icon.svg" alt="" width="26" height="26">
+    Pin<b>Flow</b><small>playfield designer</small>
+  </div>
+  <div class="pill syspill" role="group" aria-label="Mode">
+    <button type="button" id="mDesign" aria-pressed="true" title="Design the playfield">Design</button>
+    <button type="button" id="mTest" aria-pressed="false" title="Run the virtual bench">Test</button>
+  </div>
+  <nav class="menus" id="menus" aria-label="Main menu"></nav>
+  <input class="projname" id="name" aria-label="Machine name" spellcheck="false">
+  <span class="savestate" id="saveState">Not saved</span>
+  <a class="issueslink" href="https://github.com/meistro57/PinFlow/issues" target="_blank" rel="noopener" title="PinFlow issues on GitHub">Issues</a>
+  <button class="verlink" id="appVersion" type="button" title="About PinFlow and changelog" aria-haspopup="dialog">v0.1.0</button>
+  <div class="tb-spacer"></div>
+  <button class="tbtn" id="undo" type="button" title="Undo (Ctrl+Z)" aria-label="Undo" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+  <button class="tbtn" id="redo" type="button" title="Redo (Ctrl+Y)" aria-label="Redo" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+  <button class="codechip ok" id="checksChip" type="button" title="Show playfield checks"><i class="dot"></i><span id="checksChipTxt">Valid</span></button>
+  <button class="pricechip tbtn" id="statsChip" type="button" title="Playfield size and part count"><b id="tbSize">—</b><span id="tbParts">0 parts</span></button>
+  <button class="btn primary" id="export" type="button" title="Download an MPF machine folder"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg><span class="lbl">Export to MPF</span></button>
 </header>
-<main>
-  <div id="sheet" aria-label="Playfield drawing"></div>
-  <aside>
-    <section class="design"><h2>Parts</h2><div id="parts"></div><button class="btn" id="add">Add bumper</button></section>
-    <section id="panel" class="design"></section>
-    <section class="design"><h2>Checks</h2><ul id="checks"></ul></section>
-    <section class="bench"><h2>Virtual bench</h2>
-      <div class="readout"><output id="score">0</output><span id="ball"></span></div>
-      <div class="row"><button class="btn primary" id="bStart">Start</button><button class="btn" id="bPlunge">Plunge</button><button class="btn" id="bDrain">Drain</button><button class="btn" id="bReset">Reset</button></div>
-      <p class="hint">Hit a bumper here or on the playfield. Simulation only.</p><div id="hits"></div></section>
-    <section class="bench"><h2>Event history</h2><ol id="events"></ol></section>
+
+<main class="app" id="app">
+  <aside class="pane wizard" aria-label="Tools">
+    <div class="ptabs" id="ptabs" role="tablist" aria-label="Workspace tools"></div>
+    <div class="step-head" id="paneHead"></div>
+    <div class="step-body">
+      <section class="tabpanel" data-left-panel="parts">
+        <div id="parts" class="parts"></div>
+        <button class="btn primary wide" id="add" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add bumper</button>
+        <p class="hint">Bumpers are the only part you can add or remove in this slice.</p>
+      </section>
+      <section class="tabpanel" data-left-panel="table" hidden>
+        <div id="tableFields"></div>
+      </section>
+      <section class="tabpanel" data-left-panel="bench" hidden>
+        <div class="readout"><output id="score">0</output><span id="ball"></span></div>
+        <div class="row">
+          <button class="btn primary" id="bStart" type="button">Start</button>
+          <button class="btn" id="bPlunge" type="button">Plunge</button>
+          <button class="btn" id="bDrain" type="button">Drain</button>
+          <button class="btn" id="bReset" type="button">Reset</button>
+        </div>
+        <p class="hint">Hit a bumper here or on the playfield. Simulation only.</p>
+        <div id="hits"></div>
+      </section>
+      <section class="tabpanel" data-left-panel="events" hidden>
+        <ol id="events" class="events"></ol>
+      </section>
+    </div>
+  </aside>
+
+  <section class="stage" aria-label="Playfield plan">
+    <div class="stage-bar">
+      <div class="pill" role="group" aria-label="Tool" id="toolPill">
+        <button type="button" data-tool="select" aria-pressed="true" title="Select and move parts (V)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 3 14 8-6 2-2 6z"/></svg><span class="lbl">Select</span></button>
+        <button type="button" data-tool="pan" aria-pressed="false" title="Pan the drawing (M)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M12 3 9 6M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></svg><span class="lbl">Pan</span></button>
+      </div>
+      <div class="pill" role="group" aria-label="View" id="viewPill">
+        <button type="button" data-act="zout" title="Zoom out (−)">−</button>
+        <button type="button" data-act="zin" title="Zoom in (+)">+</button>
+        <button type="button" data-act="fit" title="Zoom to fit (F)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span class="lbl">Fit</span></button>
+      </div>
+      <div class="pill" role="group" aria-label="Show" id="showPill">
+        <button type="button" data-show="grid" aria-pressed="true" title="Show grid (G)">Grid</button>
+        <button type="button" data-show="dims" aria-pressed="true" title="Show dimensions (D)">Dimensions</button>
+      </div>
+    </div>
+    <div class="views"><div class="view plan" id="sheet" aria-label="Playfield drawing"></div></div>
+    <div class="stage-foot">
+      <div class="selinfo" id="selInfo" hidden></div>
+      <div class="hint" id="viewHint"></div>
+    </div>
+  </section>
+
+  <aside class="pane summary" id="summary" aria-label="Properties and checks">
+    <div class="sum-top">
+      <div class="lbl">Playfield</div>
+      <div class="total" id="sumSize">—</div>
+      <div class="kpis">
+        <div class="kpi"><b id="kParts">0</b><span>parts</span></div>
+        <div class="kpi"><b id="kSwitches">0</b><span>switches</span></div>
+        <div class="kpi"><b id="kRules">0</b><span>rules</span></div>
+      </div>
+    </div>
+    <div class="tabs" id="sumTabs" role="tablist" aria-label="Summary panels">
+      <button type="button" data-sumtab="props" role="tab" aria-selected="true">Properties</button>
+      <button type="button" data-sumtab="checks" role="tab" aria-selected="false">Checks <span class="cnt" id="checkBadge" hidden></span></button>
+    </div>
+    <div class="sum-body">
+      <div data-sum-panel="props" id="panel"></div>
+      <div data-sum-panel="checks" hidden><ul id="checks" class="checks"></ul></div>
+    </div>
   </aside>
 </main>
+
 <dialog id="dlg"></dialog>
-<div id="toast" role="status"></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

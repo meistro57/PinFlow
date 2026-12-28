@@ -4,7 +4,7 @@ import { flipperTip } from './domain/machine.js';
 
 export const SCALE = 18, PAD = 5;
 
-export function drawSvg(m, { selected = null } = {}) {
+export function drawSvg(m, { selected = null, grid = false, dimensions = true } = {}) {
   const S = SCALE, pad = PAD;
   const W = m.playfield.width, L = m.playfield.length;
   const X = (x) => ((x + pad) * S).toFixed(1), Y = (y) => ((L - y + pad) * S).toFixed(1);
@@ -15,6 +15,10 @@ export function drawSvg(m, { selected = null } = {}) {
     o.push(`<text x="${X(x)}" y="${Y(y)}" font-size="${size}" text-anchor="middle" ${extra}>${s}</text>`);
 
   o.push(`<rect x="${X(0)}" y="${Y(L)}" width="${W * S}" height="${L * S}" fill="#fff" stroke="#2b2418" stroke-width="2"/>`);
+  if (grid) {
+    for (let x = 1; x < W; x += 1) line(x, 0, x, L, x % 6 === 0 ? '#e3d8c2' : '#f0e8d8', x % 6 === 0 ? 1 : 0.5);
+    for (let y = 1; y < L; y += 1) line(0, y, W, y, y % 6 === 0 ? '#e3d8c2' : '#f0e8d8', y % 6 === 0 ? 1 : 0.5);
+  }
   for (const p of m.parts) {
     if (p.x === undefined) continue;
     o.push(`<g data-id="${esc(p.id)}">`);
@@ -41,10 +45,12 @@ export function drawSvg(m, { selected = null } = {}) {
     }
     o.push('</g>');
   }
-  line(0, -1.5, W, -1.5); line(0, -0.4, 0, -2); line(W, -0.4, W, -2);
-  text(W / 2, -2.6, ftIn(W), 14);
-  line(-1.5, 0, -1.5, L); line(-0.4, 0, -2, 0); line(-0.4, L, -2, L);
-  text(-2.2, L / 2, ftIn(L), 14, `transform="rotate(-90 ${X(-2.2)} ${Y(L / 2)})"`);
+  if (dimensions) {
+    line(0, -1.5, W, -1.5); line(0, -0.4, 0, -2); line(W, -0.4, W, -2);
+    text(W / 2, -2.6, ftIn(W), 14);
+    line(-1.5, 0, -1.5, L); line(-0.4, 0, -2, 0); line(-0.4, L, -2, L);
+    text(-2.2, L / 2, ftIn(L), 14, `transform="rotate(-90 ${X(-2.2)} ${Y(L / 2)})"`);
+  }
   text(W / 2, L + 1.5, esc(m.name), 20, 'font-weight="700"');
   const w = (W + 2 * pad) * S, h = (L + 2 * pad) * S;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="Arial, sans-serif" fill="#2b2418"><rect width="100%" height="100%" fill="#faf6ec"/>${o.join('')}</svg>`;
