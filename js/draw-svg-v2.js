@@ -163,16 +163,28 @@ function labelLinesFor(p, px, py) {
   return { lines, wiring: lines.length > 0 && lines[0].startsWith('S') };
 }
 
-function placeLabel(lines, ownBounds, obstacles, placedLabels, W, L, S) {
+function placeLabel(text, ownBounds, obstacles, placedLabels, W, L, S, options = {}) {
+  const { lines, font, lineH, w, h } = text;
   if (!lines.length) return null;
-  const font = 11;
-  const lineH = 12.5 / S;
-  const textW = Math.max(...lines.map((l) => l.length * font * 0.56 / S));
-  const w = textW + 0.12;
-  const h = lines.length * lineH + 0.1;
   const gap = 0.42;
   const cx = (ownBounds.minX + ownBounds.maxX) / 2;
   const cy = (ownBounds.minY + ownBounds.maxY) / 2;
+  if (options.side) {
+    const y = options.side === 'top' ? ownBounds.maxY + gap : ownBounds.minY - gap - h;
+    if (y < 0 || y + h > L || w > W) return null;
+    const maxX = W - w;
+    const base = Math.min(Math.max(cx - w / 2, 0), maxX);
+    const blocked = [...obstacles, ...placedLabels];
+    const offsets = [0];
+    for (let d = 0.1; d <= W; d += 0.1) offsets.push(d, -d);
+    for (const off of offsets) {
+      const x = Math.round((base + off) * 1e6) / 1e6;
+      if (x < -1e-9 || x > maxX + 1e-9) continue;
+      const rect = { x, y, w, h };
+      if (!blocked.some((o) => rectsOverlap(rect, o))) return { rect, lines, font, lineH };
+    }
+    return null;
+  }
   const candidates = [
     { x: cx - w / 2, y: ownBounds.maxY + gap },
     { x: cx - w / 2, y: ownBounds.minY - gap - h },
@@ -199,7 +211,15 @@ function placeLabel(lines, ownBounds, obstacles, placedLabels, W, L, S) {
   return best;
 }
 
+function measureLabel(lines, S) {
+  const font = 11;
+  const lineH = 12.5 / S;
+  const textW = Math.max(...lines.map((l) => l.length * font * 0.56 / S));
+  return { lines, font, lineH, w: textW + 0.12, h: lines.length * lineH + 0.1 };
+}
+
 export function drawSvgV2(m, { selected = null, grid = false, dimensions = true } = {}, S = 18, pad = 5) {
+  const selectedSet = new Set(Array.isArray(selected) ? selected : selected ? [selected] : []);
   const extents = boardExtents(m.board) || { width: 20.25, length: 42 };
   const W = extents.width;
   const L = extents.length;
@@ -343,20 +363,26 @@ export function drawSvgV2(m, { selected = null, grid = false, dimensions = true 
     }
 
     if (isUnverified) unverifiedCount += 1;
-    if (p.id === selected && ownBounds) {
+    if (selectedSet.has(p.id) && ownBounds) {
       const b = { minX: ownBounds.minX - 0.35, maxX: ownBounds.maxX + 0.35, minY: ownBounds.minY - 0.35, maxY: ownBounds.maxY + 0.35 };
       o.push(`<rect class="selection" x="${X(b.minX)}" y="${Y(b.maxY)}" width="${(b.maxX - b.minX) * S}" height="${(b.maxY - b.minY) * S}" rx="${0.2 * S}" fill="#2b6cb0" fill-opacity=".07" stroke="#2b6cb0" stroke-width="1.5" stroke-dasharray="5 4"/>`);
+      if (selectedSet.size === 1) {
+        const hx = (ownBounds.minX + ownBounds.maxX) / 2;
+        const hy = ownBounds.maxY + 0.55;
+        o.push(`<g class="rotate-handle" data-rotate-handle="${esc(p.id)}"><line x1="${X(hx)}" y1="${Y(ownBounds.maxY + 0.12)}" x2="${X(hx)}" y2="${Y(hy)}" stroke="#2b6cb0" stroke-width="1.4"/><circle cx="${X(hx)}" cy="${Y(hy)}" r="${0.32 * S}" fill="#fff" stroke="#2b6cb0" stroke-width="2"/><path d="M ${X(hx - 0.16)} ${Y(hy)} A 0.16 ${0.16} 0 1 1 ${X(hx + 0.16)} ${Y(hy)}" fill="none" stroke="#2b6cb0" stroke-width="1.4"/></g>`);
+      }
     }
     o.push('</g>');
     const lines = labelLinesFor(p, px, py);
     if (marker) lines.lines.unshift(p.id);
-    if (ownBounds) partsToLabel.push({ lines: lines.lines, wiring: lines.wiring, ownBounds, obstacles });
+    if (ownBounds) partsToLabel.push({ lines: lines.lines, wiring: lines.wiring, ownBounds, obstacles, isFlipper: p.type === 'flipper' });
   }
 
   const placedLabels = [];
-  for (const entry of partsToLabel) {
-    const label = placeLabel(entry.lines, entry.ownBounds, allObstacles, placedLabels, W, L, S);
-    if (!label) continue;
+  const nonFlippers = partsToLabel.filter((entry) => !entry.isFlipper);
+  const flippers = partsToLabel.filter((entry) => entry.isFlipper);
+  const place = (entry, label) => {
+    if (!label) return;
     placedLabels.push(label.rect);
     o.push(`<g class="part-labels">`);
     label.lines.forEach((str, i) => {
@@ -364,17 +390,41 @@ export function drawSvgV2(m, { selected = null, grid = false, dimensions = true 
       o.push(`<text class="part-label" x="${X(label.rect.x + label.rect.w / 2)}" y="${Y(cy)}" font-size="${label.font}" text-anchor="middle" dominant-baseline="middle" fill="#2b2418"${i === 0 && entry.wiring ? ' font-weight="600"' : ''}>${esc(str)}</text>`);
     });
     o.push('</g>');
+  };
+  for (const entry of nonFlippers) {
+    place(entry, placeLabel(measureLabel(entry.lines, S), entry.ownBounds, allObstacles, placedLabels, W, L, S));
+  }
+  if (flippers.length) {
+    let side = null;
+    let chosen = null;
+    for (const candidateSide of ['top', 'bottom']) {
+      const trialPlaced = [...placedLabels];
+      const results = [];
+      let ok = true;
+      for (const entry of flippers) {
+        const label = placeLabel(measureLabel(entry.lines, S), entry.ownBounds, allObstacles, trialPlaced, W, L, S, { side: candidateSide });
+        if (!label) { ok = false; break; }
+        trialPlaced.push(label.rect);
+        results.push({ entry, label });
+      }
+      if (ok) { side = candidateSide; chosen = results; break; }
+    }
+    if (chosen) {
+      for (const item of chosen) place(item.entry, item.label);
+    } else {
+      for (const entry of flippers) place(entry, placeLabel(measureLabel(entry.lines, S), entry.ownBounds, allObstacles, placedLabels, W, L, S));
+    }
   }
 
   if (unverifiedCount > 0) {
     const legend = `${unverifiedCount} ${unverifiedCount === 1 ? 'part' : 'parts'} unverified`;
     const legendW = legend.length * 13 * 0.56 / S;
-    const ly = L + 2.45;
+    const ly = L + 3.05;
     const swW = 0.68;
     const swH = 0.32;
     const swX = W - legendW - swW - 0.22;
     o.push(`<rect x="${X(swX)}" y="${Y(ly + swH / 2)}" width="${swW * S}" height="${swH * S}" fill="#f6f0e3" stroke="#4f5761" stroke-width="1.3" stroke-dasharray="5 3"/>`);
-    o.push(`<text class="unverified-legend" x="${X(W)}" y="${Y(ly)}" font-size="13" text-anchor="end" fill="#4f5761">${esc(legend)}</text>`);
+    o.push(`<text class="unverified-legend" data-unverified-legend x="${X(W)}" y="${Y(ly)}" font-size="13" text-anchor="end" fill="#4f5761">${esc(legend)}</text>`);
   }
 
   if (dimensions) {
@@ -383,7 +433,7 @@ export function drawSvgV2(m, { selected = null, grid = false, dimensions = true 
     line(-1.5, 0, -1.5, L); line(-0.4, 0, -2, 0); line(-0.4, L, -2, L);
     text(-2.2, L / 2, ftIn(L), 14, `text-anchor="middle" transform="rotate(-90 ${X(-2.2)} ${Y(L / 2)})"`);
   }
-  text(W / 2, L + 1.5, esc(m.name), 20, 'text-anchor="middle" font-weight="700"');
+  o.push(`<text class="drawing-title" x="${X(W / 2)}" y="${Y(L + 1.5)}" font-size="20" text-anchor="middle" font-weight="700">${esc(m.name)}</text>`);
   const w = (W + 2 * pad) * S, h = (L + 2 * pad) * S;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="Arial, sans-serif" fill="#2b2418"><rect width="100%" height="100%" fill="#faf6ec"/>${o.join('')}</svg>`;
 }

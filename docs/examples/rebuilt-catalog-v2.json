@@ -1,0 +1,562 @@
+{
+  "format": "pinflow-machine",
+  "version": 2,
+  "name": "Tiny Table",
+  "units": "in",
+  "board": {
+    "datum": "top-bottom-left",
+    "datumNote": "bottom-left of playfield, x right, y toward the backbox",
+    "outline": {
+      "kind": "rect",
+      "width": {
+        "value": 20.25,
+        "source": "placeholder",
+        "note": "migrated from v1 playfield.width; placeholder until confirmed"
+      },
+      "length": {
+        "value": 42,
+        "source": "placeholder",
+        "note": "migrated from v1 playfield.length; placeholder until confirmed"
+      }
+    },
+    "thickness": null
+  },
+  "game": {
+    "ballsPerGame": 3,
+    "ballsInstalled": 3
+  },
+  "catalog": {
+    "profiles": {
+      "flipper_standard_3in": {
+        "type": "flipper",
+        "label": "Standard 3 in flipper",
+        "make": "purchased",
+        "origin": "pivot",
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": false
+        },
+        "footprint": {
+          "shape": "polygon",
+          "points": [
+            {
+              "x": {
+                "value": 2.473076,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "y": {
+                "value": -1.716506,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              }
+            },
+            {
+              "x": {
+                "value": 2.723076,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "y": {
+                "value": -1.283494,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              }
+            },
+            {
+              "x": {
+                "value": 0.125,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "y": {
+                "value": 0.216506,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              }
+            },
+            {
+              "x": {
+                "value": -0.125,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "y": {
+                "value": -0.216506,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              }
+            }
+          ]
+        },
+        "mounting": {
+          "holes": [
+            {
+              "id": "pivot",
+              "x": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "y": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "diameter": {
+                "value": 0.25,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "kind": "through",
+              "face": "top"
+            }
+          ],
+          "cutouts": []
+        },
+        "clearance": null,
+        "movingEnvelope": {
+          "kind": "sweep",
+          "pivot": {
+            "x": {
+              "value": 0,
+              "source": "placeholder",
+              "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+            },
+            "y": {
+              "value": 0,
+              "source": "placeholder",
+              "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+            }
+          },
+          "restAngle": {
+            "value": -30,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          },
+          "raisedAngle": {
+            "value": 30,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          },
+          "radius": {
+            "value": 3,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          }
+        }
+      },
+      "trough_standard_3ball": {
+        "type": "trough",
+        "label": "3-ball trough",
+        "make": "purchased",
+        "origin": "reference",
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 5,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          },
+          "length": {
+            "value": 2,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          }
+        },
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
+      },
+      "plunger_standard": {
+        "type": "plunger",
+        "label": "Standard plunger",
+        "make": "purchased",
+        "origin": "reference",
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 1.5,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          },
+          "length": {
+            "value": 1,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          }
+        },
+        "mounting": null,
+        "clearance": {
+          "shapes": [
+            {
+              "id": "lane_clearance",
+              "shape": {
+                "shape": "rect",
+                "width": {
+                  "value": 1.5,
+                  "source": "placeholder",
+                  "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+                },
+                "length": {
+                  "value": 4,
+                  "source": "placeholder",
+                  "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+                }
+              },
+              "reason": "placeholder lane clearance"
+            }
+          ]
+        },
+        "movingEnvelope": null
+      },
+      "start_button_standard": {
+        "type": "button",
+        "label": "Start button",
+        "make": "purchased",
+        "origin": "center",
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": false
+        },
+        "footprint": {
+          "shape": "circle",
+          "diameter": {
+            "value": 1,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          }
+        },
+        "mounting": {
+          "holes": [],
+          "cutouts": []
+        },
+        "clearance": null,
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      },
+      "bumper_standard_3in": {
+        "type": "bumper",
+        "label": "Standard 3 in bumper",
+        "make": "purchased",
+        "origin": "center",
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": true
+        },
+        "footprint": {
+          "shape": "circle",
+          "diameter": {
+            "value": 3,
+            "source": "placeholder",
+            "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+          }
+        },
+        "mounting": {
+          "holes": [
+            {
+              "id": "mount_l",
+              "x": {
+                "value": -1,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "y": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "diameter": {
+                "value": 0.15,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "kind": "through",
+              "face": "top"
+            },
+            {
+              "id": "mount_r",
+              "x": {
+                "value": 1,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "y": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "diameter": {
+                "value": 0.15,
+                "source": "placeholder",
+                "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+              },
+              "kind": "through",
+              "face": "top"
+            }
+          ],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": [
+            {
+              "id": "ball_clearance",
+              "shape": {
+                "shape": "circle",
+                "diameter": {
+                  "value": 4,
+                  "source": "placeholder",
+                  "note": "catalog placeholder; confirm from a datasheet or measurement before fabrication"
+                }
+              },
+              "reason": "placeholder ball/mechanism clearance"
+            }
+          ]
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "flipper_left_1",
+      "type": "flipper",
+      "profile": "flipper_standard_3in",
+      "side": "left",
+      "switch": 1,
+      "mainCoil": 1,
+      "holdCoil": 2,
+      "pulseMs": 20,
+      "placement": {
+        "x": {
+          "value": 8.875,
+          "source": "design"
+        },
+        "y": {
+          "value": 21.75,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": false
+      }
+    },
+    {
+      "id": "flipper_right_1",
+      "type": "flipper",
+      "profile": "flipper_standard_3in",
+      "side": "right",
+      "switch": 2,
+      "mainCoil": 3,
+      "holdCoil": 4,
+      "pulseMs": 20,
+      "placement": {
+        "x": {
+          "value": 15.75,
+          "source": "design"
+        },
+        "y": {
+          "value": 21.75,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": true
+      }
+    },
+    {
+      "id": "trough",
+      "type": "trough",
+      "profile": "trough_standard_3ball",
+      "switches": [
+        3,
+        4,
+        5
+      ],
+      "coil": 5,
+      "pulseMs": 20,
+      "placement": {
+        "x": {
+          "value": 4.875,
+          "source": "design"
+        },
+        "y": {
+          "value": 21,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": false
+      }
+    },
+    {
+      "id": "plunger",
+      "type": "plunger",
+      "profile": "plunger_standard",
+      "switch": 6,
+      "placement": {
+        "x": {
+          "value": 18,
+          "source": "design"
+        },
+        "y": {
+          "value": 21,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": false
+      }
+    },
+    {
+      "id": "start",
+      "type": "button",
+      "profile": "start_button_standard",
+      "tag": "start",
+      "switch": 7,
+      "placement": {
+        "x": {
+          "value": 0.5,
+          "source": "design"
+        },
+        "y": {
+          "value": 21,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": false
+      }
+    },
+    {
+      "id": "bumper_1",
+      "type": "bumper",
+      "profile": "bumper_standard_3in",
+      "switch": 8,
+      "coil": 6,
+      "light": 1,
+      "pulseMs": 20,
+      "placement": {
+        "x": {
+          "value": 18.75,
+          "source": "design"
+        },
+        "y": {
+          "value": 17.625,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": false
+      }
+    },
+    {
+      "id": "bumper_2",
+      "type": "bumper",
+      "profile": "bumper_standard_3in",
+      "switch": 9,
+      "coil": 7,
+      "light": 2,
+      "pulseMs": 20,
+      "placement": {
+        "x": {
+          "value": 18.75,
+          "source": "design"
+        },
+        "y": {
+          "value": 24.375,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": false
+      }
+    },
+    {
+      "id": "bumper_3",
+      "type": "bumper",
+      "profile": "bumper_standard_3in",
+      "switch": 10,
+      "coil": 8,
+      "light": 3,
+      "pulseMs": 20,
+      "placement": {
+        "x": {
+          "value": 10.125,
+          "source": "design"
+        },
+        "y": {
+          "value": 17.125,
+          "source": "design"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "design"
+        },
+        "face": "top",
+        "mirror": false
+      }
+    }
+  ],
+  "rules": [
+    {
+      "id": "bumper_1_score",
+      "when": "bumper_1",
+      "addScore": 100
+    },
+    {
+      "id": "bumper_2_score",
+      "when": "bumper_2",
+      "addScore": 100
+    },
+    {
+      "id": "bumper_3_score",
+      "when": "bumper_3",
+      "addScore": 100
+    }
+  ],
+  "initialState": {
+    "activeSwitches": [
+      "trough_1",
+      "trough_2",
+      "trough_3"
+    ]
+  }
+}

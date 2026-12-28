@@ -143,3 +143,23 @@ test('v2 drawing keeps colors, labels, shooter lane and drain label, without per
   assert.match(svg, /8 parts unverified/);
   assert.doesNotMatch(svg, />unverified</);
 });
+
+test('left and right flipper labels sit on the same side of their parts', () => {
+  const m = migrateV1(table());
+  const svg = drawSvg(m);
+  const left = svg.match(/<text class="part-label" x="[\d.]+" y="([\d.]+)"[^>]*>5 7\/8/, 'left flipper label');
+  const right = svg.match(/<text class="part-label" x="[\d.]+" y="([\d.]+)"[^>]*>1&#39;-0 5\/8/, 'right flipper label');
+  assert.ok(left && right, 'both flipper labels are drawn');
+  assert.equal(left[1], right[1], 'labels share the same vertical side');
+  assert.ok(Number(left[1]) < 693, 'labels sit above the flipper bodies');
+});
+
+test('the unverified legend stays clear of the drawing title for any name length', () => {
+  const m = migrateV1(table());
+  m.name = 'Very Long Machine Name '.repeat(8).trim();
+  const svg = drawSvg(m);
+  const title = svg.match(/<text class="drawing-title"[^>]*y="([\d.]+)"/);
+  const legend = svg.match(/<text class="unverified-legend"[^>]*y="([\d.]+)"/);
+  assert.ok(title && legend);
+  assert.ok(Math.abs(Number(title[1]) - Number(legend[1])) >= 20, 'legend and title baselines are separated');
+});

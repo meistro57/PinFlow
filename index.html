@@ -37,9 +37,12 @@
     <div class="step-head" id="paneHead"></div>
     <div class="step-body">
       <section class="tabpanel" data-left-panel="parts">
+        <div id="catalog" class="catalog" hidden></div>
+        <div id="placedHead" class="placed-head" hidden><h3 class="sub">On this table</h3></div>
         <div id="parts" class="parts"></div>
         <button class="btn primary wide" id="add" type="button"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Add bumper</button>
-        <p class="hint">Bumpers are the only part you can add or remove in this slice.</p>
+        <p class="hint" id="partsHint">Bumpers are the only part you can add or remove in this slice.</p>
+        <p class="hint catalog-note" id="catalogNote" hidden>The parts catalog needs an upgrade. Use <b>File &gt; Upgrade to v2…</b> to add flippers, slingshots, targets and more.</p>
       </section>
       <section class="tabpanel" data-left-panel="table" hidden>
         <div id="tableFields"></div>
@@ -75,6 +78,16 @@
       <div class="pill" role="group" aria-label="Show" id="showPill">
         <button type="button" data-show="grid" aria-pressed="true" title="Show grid (G)">Grid</button>
         <button type="button" data-show="dims" aria-pressed="true" title="Show dimensions (D)">Dimensions</button>
+      </div>
+      <div class="pill snap-pill" role="group" aria-label="Snap" id="snapPill" hidden>
+        <label for="snapSelect">Snap</label>
+        <select id="snapSelect" aria-label="Snap step">
+          <option value="1">1"</option>
+          <option value="0.5">1/2"</option>
+          <option value="0.25">1/4"</option>
+          <option value="0.125">1/8"</option>
+          <option value="0.0625">1/16"</option>
+        </select>
       </div>
     </div>
     <div class="views"><div class="view plan" id="sheet" aria-label="Playfield drawing"></div></div>
