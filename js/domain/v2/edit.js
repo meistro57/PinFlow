@@ -7,7 +7,9 @@ import { boardExtents, footprintOffsetBounds, measureValue } from './geometry.js
 
 export const SNAP_STEPS = [1, 0.5, 0.25, 0.125, 0.0625];
 export const DEFAULT_SNAP = 0.125;
+export const MIN_FOOTPRINT_GAP = 1.375;
 const EPS = 1e-9;
+const REQUIRED_PART_ERRORS = new Set(['Need exactly one trough', 'Need exactly one plunger', 'Need a start button']);
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const has = (obj, key) => isObject(obj) && Object.prototype.hasOwnProperty.call(obj, key);
@@ -53,9 +55,26 @@ function commit(project, draft) {
   for (const key of Object.keys(draft)) project[key] = draft[key];
 }
 
-function finish(project, draft, result = {}) {
+export function addedValidationErrors(beforeErrors, afterErrors) {
+  const counts = new Map();
+  for (const error of beforeErrors || []) counts.set(error, (counts.get(error) || 0) + 1);
+  const added = [];
+  for (const error of afterErrors || []) {
+    const remaining = counts.get(error) || 0;
+    if (remaining > 0) counts.set(error, remaining - 1);
+    else added.push(error);
+  }
+  return added;
+}
+
+function finish(project, draft, result = {}, options = {}) {
+  const beforeErrors = validateV2(project).errors;
   const validation = validateV2(draft);
-  if (validation.errors.length) return { ok: false, error: validation.errors[0] };
+  const newErrors = addedValidationErrors(beforeErrors, validation.errors);
+  const blockedErrors = newErrors.filter((error) => !(options.allowNewError && options.allowNewError(error)));
+  if (blockedErrors.length) {
+    return { ok: false, error: blockedErrors[0], errors: blockedErrors };
+  }
   commit(project, draft);
   return { ok: true, ...result };
 }
@@ -229,6 +248,11 @@ function boundsOverlap(a, b) {
   return a.minX < b.maxX - EPS && a.maxX > b.minX + EPS && a.minY < b.maxY - EPS && a.maxY > b.minY + EPS;
 }
 
+function boundsOverlapWithGap(a, b, gap) {
+  return a.minX - gap < b.maxX - EPS && a.maxX + gap > b.minX + EPS
+    && a.minY - gap < b.maxY - EPS && a.maxY + gap > b.minY + EPS;
+}
+
 function existingBounds(project, excludeIds = new Set()) {
   const out = [];
   for (const part of project.parts || []) {
@@ -264,7 +288,7 @@ function fitPartInsideBoard(draft, part, step) {
   return true;
 }
 
-function findClearPosition(draft, part, step) {
+function findClearPosition(draft, part, step, options = {}) {
   const dims = boardSize(draft);
   if (!dims) return null;
   if (!fitPartInsideBoard(draft, part, step)) return null;
@@ -294,36 +318,59 @@ function findClearPosition(draft, part, step) {
   xs = [...xs].sort((a, c) => Math.abs(a - desiredX) - Math.abs(c - desiredX));
   ys = [...ys].sort((a, c) => Math.abs(a - desiredY) - Math.abs(c - desiredY));
   const occupied = existingBounds(draft);
-  const baselineWarnings = new Set(validateV2(draft).warnings);
+  const baseline = validateV2(draft);
+  const baselineErrors = baseline.errors;
+  const baselineWarnings = new Set(baseline.warnings);
   const candidate = { ...part, placement: { ...part.placement } };
-  draft.parts.push(candidate);
-  let tries = 0;
-  let firstValid = null;
-  try {
-    for (const y of ys) {
-      for (const x of xs) {
-        const abs = {
-          minX: x + b.minX, maxX: x + b.maxX,
-          minY: y + b.minY, maxY: y + b.maxY,
-        };
-        if (occupied.some((o) => boundsOverlap(abs, o))) continue;
-        candidate.placement.x = designMeasure(x);
-        candidate.placement.y = designMeasure(y);
-        tries += 1;
-        if (tries > 4000) {
-          if (firstValid) return firstValid;
-          return null;
-        }
-        const validation = validateV2(draft);
-        if (validation.errors.length) continue;
-        if (!firstValid) firstValid = { x, y };
-        if (validation.warnings.every((w) => baselineWarnings.has(w))) return { x, y };
+  const activeSwitchNames = Array.isArray(options.activeSwitchNames) ? options.activeSwitchNames : [];
+  const addedSwitches = [];
+  let createdState = false;
+  if (activeSwitchNames.length) {
+    if (!isObject(draft.initialState)) {
+      draft.initialState = { activeSwitches: [] };
+      createdState = true;
+    } else if (!Array.isArray(draft.initialState.activeSwitches)) {
+      draft.initialState.activeSwitches = [];
+    }
+    for (const name of activeSwitchNames) {
+      if (!draft.initialState.activeSwitches.includes(name)) {
+        draft.initialState.activeSwitches.push(name);
+        addedSwitches.push(name);
       }
+    }
+  }
+  draft.parts.push(candidate);
+  try {
+    for (const gap of [MIN_FOOTPRINT_GAP, 0]) {
+      let tries = 0;
+      let firstValid = null;
+      search: for (const y of ys) {
+        for (const x of xs) {
+          const abs = {
+            minX: x + b.minX, maxX: x + b.maxX,
+            minY: y + b.minY, maxY: y + b.maxY,
+          };
+          if (occupied.some((o) => boundsOverlapWithGap(abs, o, gap))) continue;
+          candidate.placement.x = designMeasure(x);
+          candidate.placement.y = designMeasure(y);
+          tries += 1;
+          if (tries > 4000) break search;
+          const validation = validateV2(draft);
+          if (addedValidationErrors(baselineErrors, validation.errors).length) continue;
+          if (!firstValid) firstValid = { x, y };
+          if (validation.warnings.every((w) => baselineWarnings.has(w))) return { x, y };
+        }
+      }
+      if (firstValid) return firstValid;
     }
   } finally {
     draft.parts.pop();
+    if (addedSwitches.length && isObject(draft.initialState) && Array.isArray(draft.initialState.activeSwitches)) {
+      draft.initialState.activeSwitches = draft.initialState.activeSwitches.filter((name) => !addedSwitches.includes(name));
+    }
+    if (createdState) delete draft.initialState;
   }
-  return firstValid;
+  return null;
 }
 
 function addRuleForPart(draft, part) {
@@ -331,6 +378,15 @@ function addRuleForPart(draft, part) {
   const rule = { id: uniqueRuleId(draft, `${part.id}_score`), when: part.id, addScore: 100 };
   draft.rules.push(rule);
   return rule;
+}
+
+function addActiveSwitchNames(draft, names) {
+  if (!Array.isArray(names) || !names.length) return;
+  if (!isObject(draft.initialState)) draft.initialState = { activeSwitches: [] };
+  if (!Array.isArray(draft.initialState.activeSwitches)) draft.initialState.activeSwitches = [];
+  for (const name of names) {
+    if (!draft.initialState.activeSwitches.includes(name)) draft.initialState.activeSwitches.push(name);
+  }
 }
 
 export function addCatalogPart(project, item, profileDefinition, options = {}) {
@@ -342,6 +398,7 @@ export function addCatalogPart(project, item, profileDefinition, options = {}) {
   if (blocked) return { ok: false, error: blocked };
   const profileId = ensureCatalogProfile(draft, item.profile, profileDefinition);
   const part = buildPart(draft, item, profileId, profileDefinition);
+  const activeSwitchNames = part.type === 'trough' ? partSwitchIds(part) : [];
   const step = SNAP_STEPS.includes(options.step) ? options.step : 0.0625;
   let position = null;
   if (Number.isFinite(options.x) && Number.isFinite(options.y)) {
@@ -362,13 +419,14 @@ export function addCatalogPart(project, item, profileDefinition, options = {}) {
     if (nx === null || ny === null) return { ok: false, error: 'That spot is off the playfield' };
     position = { x: nx, y: ny };
   } else {
-    position = findClearPosition(draft, part, step);
+    position = findClearPosition(draft, part, step, { activeSwitchNames });
     if (!position) return { ok: false, error: 'There is no clear spot for a new part on this table' };
   }
   part.placement.x = designMeasure(position.x);
   part.placement.y = designMeasure(position.y);
   draft.parts.push(part);
   const rule = addRuleForPart(draft, part);
+  addActiveSwitchNames(draft, activeSwitchNames);
   const result = finish(project, draft, { id: part.id, profileId, ruleId: rule ? rule.id : null });
   return result;
 }
@@ -393,7 +451,9 @@ export function removeParts(project, ids) {
       if (!stillUsed.has(pid)) delete draft.catalog.profiles[pid];
     }
   }
-  return finish(project, draft, { removed: [...removedIds] });
+  return finish(project, draft, { removed: [...removedIds] }, {
+    allowNewError: (error) => REQUIRED_PART_ERRORS.has(error),
+  });
 }
 
 function reassignWiring(part, used) {
@@ -433,33 +493,35 @@ function findGroupOffset(draft, clones, step) {
   const cloneIds = new Set(clones.map((p) => p.id));
   const obstacles = existingBounds(draft, cloneIds);
   const candidateSteps = [step, 0.25, 0.125, 0.0625].filter((s, i, arr) => SNAP_STEPS.includes(s) && arr.indexOf(s) === i);
-  for (const s of candidateSteps) {
-    const kxMin = Math.ceil((minX - EPS) / s);
-    const kxMax = Math.floor((maxX + EPS) / s);
-    const kyMin = Math.ceil((minY - EPS) / s);
-    const kyMax = Math.floor((maxY + EPS) / s);
-    if (kxMin > kxMax || kyMin > kyMax) continue;
-    const xs = [];
-    for (let k = kxMin; k <= kxMax; k += 1) xs.push(round6(k * s));
-    const ys = [];
-    for (let k = kyMin; k <= kyMax; k += 1) ys.push(round6(k * s));
-    xs.sort((a, b) => Math.abs(a - s) - Math.abs(b - s));
-    ys.sort((a, b) => Math.abs(a) - Math.abs(b));
-    let tried = 0;
-    search: for (const dy of ys) {
-      for (const dx of xs) {
-        tried += 1;
-        if (tried > 2500) break search;
-        if (Math.abs(dx) < EPS && Math.abs(dy) < EPS) continue;
-        const bad = placed.some((entry) => {
-          const abs = {
-            minX: entry.x + dx + entry.b.minX, maxX: entry.x + dx + entry.b.maxX,
-            minY: entry.y + dy + entry.b.minY, maxY: entry.y + dy + entry.b.maxY,
-          };
-          return obstacles.some((o) => boundsOverlap(abs, o));
-        });
-        if (bad) continue;
-        return { dx, dy };
+  for (const gap of [MIN_FOOTPRINT_GAP, 0]) {
+    for (const s of candidateSteps) {
+      const kxMin = Math.ceil((minX - EPS) / s);
+      const kxMax = Math.floor((maxX + EPS) / s);
+      const kyMin = Math.ceil((minY - EPS) / s);
+      const kyMax = Math.floor((maxY + EPS) / s);
+      if (kxMin > kxMax || kyMin > kyMax) continue;
+      const xs = [];
+      for (let k = kxMin; k <= kxMax; k += 1) xs.push(round6(k * s));
+      const ys = [];
+      for (let k = kyMin; k <= kyMax; k += 1) ys.push(round6(k * s));
+      xs.sort((a, b) => Math.abs(a - s) - Math.abs(b - s));
+      ys.sort((a, b) => Math.abs(a) - Math.abs(b));
+      let tried = 0;
+      search: for (const dy of ys) {
+        for (const dx of xs) {
+          tried += 1;
+          if (tried > 2500) break search;
+          if (Math.abs(dx) < EPS && Math.abs(dy) < EPS) continue;
+          const bad = placed.some((entry) => {
+            const abs = {
+              minX: entry.x + dx + entry.b.minX, maxX: entry.x + dx + entry.b.maxX,
+              minY: entry.y + dy + entry.b.minY, maxY: entry.y + dy + entry.b.maxY,
+            };
+            return obstacles.some((o) => boundsOverlapWithGap(abs, o, gap));
+          });
+          if (bad) continue;
+          return { dx, dy };
+        }
       }
     }
   }
@@ -662,4 +724,59 @@ export function setPartPosition(project, id, x, y, options = {}) {
   part.placement.x = designMeasure(snapTo(x, step));
   part.placement.y = designMeasure(snapTo(y, step));
   return finish(project, draft, { ids: [id] });
+}
+
+export function setPartPlacementField(project, id, key, value, options = {}) {
+  if (!['x', 'y', 'rotation'].includes(key)) return { ok: false, error: 'Unknown placement field' };
+  if (!Number.isFinite(value)) return { ok: false, error: key === 'rotation' ? 'Enter a rotation in degrees' : 'Enter a length' };
+  const draft = clone(project);
+  const part = draft.parts.find((p) => isObject(p) && p.id === id);
+  if (!part || !isObject(part)) return { ok: false, error: 'Pick a part to edit' };
+  if (!isObject(part.placement)) part.placement = { x: null, y: null, rotation: null, face: 'top', mirror: false };
+  if (key === 'rotation') part.placement.rotation = designMeasure(value);
+  else {
+    const step = SNAP_STEPS.includes(options.step) ? options.step : 0.0625;
+    part.placement[key] = designMeasure(snapTo(value, step));
+  }
+  return finish(project, draft, { ids: [id] });
+}
+
+export function troughResizeNeeded(project, ballsInstalled) {
+  if (!isObject(project) || !Array.isArray(project.parts)) return false;
+  const trough = project.parts.find((part) => isObject(part) && part.type === 'trough');
+  if (!trough || !Array.isArray(trough.switches)) return false;
+  return trough.switches.length !== ballsInstalled;
+}
+
+export function setBallsInstalled(project, count, options = {}) {
+  if (!Number.isSafeInteger(count) || count < 1) return { ok: false, error: 'Enter a whole number of balls, 1 or more' };
+  const draft = clone(project);
+  if (!isObject(draft.game)) draft.game = {};
+  draft.game.ballsInstalled = count;
+  const trough = Array.isArray(draft.parts)
+    ? draft.parts.find((part) => isObject(part) && part.type === 'trough')
+    : null;
+  let resized = false;
+  if (options.resizeTrough === true && trough) {
+    if (!Array.isArray(trough.switches)) trough.switches = [];
+    const current = trough.switches.length;
+    if (count > current) {
+      const used = usedChannelSets(draft.parts);
+      const names = [];
+      for (let i = current; i < count; i += 1) {
+        trough.switches.push(allocateChannel(used, 'switch'));
+        names.push(`${trough.id}_${i + 1}`);
+      }
+      addActiveSwitchNames(draft, names);
+      resized = true;
+    } else if (count < current) {
+      trough.switches = trough.switches.slice(0, count);
+      const removedNames = new Set(Array.from({ length: current - count }, (_, i) => `${trough.id}_${count + i + 1}`));
+      if (isObject(draft.initialState) && Array.isArray(draft.initialState.activeSwitches)) {
+        draft.initialState.activeSwitches = draft.initialState.activeSwitches.filter((id) => !removedNames.has(id));
+      }
+      resized = true;
+    }
+  }
+  return finish(project, draft, { count, resized });
 }

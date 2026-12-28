@@ -71,7 +71,7 @@ export const CATALOG_PROFILES = {
     capabilities: { switch: true, coil: true, light: false },
     footprint: {
       shape: 'polygon',
-      points: [p(-1.5, -1), p(1.5, -1), p(0, 1.5)],
+      points: [p(-1.5, -1), p(1.25, -0.75), p(0.35, 1.5)],
     },
     mounting: {
       holes: [hole('mount_left', -1.1, -0.6, 0.15, 'bottom'), hole('mount_right', 1.1, -0.6, 0.15, 'bottom')],

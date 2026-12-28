@@ -13,13 +13,20 @@ All notable changes. The version lives in `js/version.js`.
 
 ### Changed
 - Save status and the Issues link are visible in the header at 1280 px and wider for both v1 and v2 tables.
+- Full File, Edit, View and Help menus stay visible at 1280 px and wider alongside save status and Issues.
 - Version 1 tables keep the Add bumper button and show a note that the catalog needs an upgrade (#6).
+- Parts and duplicates keep 1 3/8" clear of other footprints when there is room, then fall back to closer spots.
+- Touch swipes on catalog cards scroll, taps add, and a roughly 300 ms long press starts a drag.
+- Changing Balls installed offers to resize the trough, giving new switches free numbers in one undo step.
+- The catalog slingshot placeholder is asymmetric so left and right are true mirror images.
 
 ### Fixed
 - The parts-unverified legend no longer touches the drawing title at any machine name length.
 - A part with no placement says "not on playfield"; "Position unknown" is reserved for a placed part missing x or y.
 - Dragged and clamped positions land on a 1/16" step inside the board, and the stored value always matches the shown value.
 - Left and right flipper labels sit on the same side of their parts.
+- Existing errors no longer block move, add, duplicate, mirror, rotate, remove or typed placement edits; only a new error refuses an edit, with the real reason.
+- Removing the trough, plunger or start button is allowed, with Checks showing the problem and export/Test blocked until fixed; adding a trough restores its starting switches.
 - Version 2 validation checks footprints, holes and cutouts exactly against polygon board outlines, including narrow notches (#6).
 
 ## [0.1.1] - 2026-12-28

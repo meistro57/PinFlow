@@ -4,7 +4,7 @@
   "description": "Pinball playfield designer that exports to Mission Pinball Framework",
   "type": "module",
   "scripts": {
-    "build": "node tools/build.mjs projects/tiny-table.json build/tiny-table && node tools/build.mjs docs/examples/tiny-table-v2.json build/tiny-table-v2 && node tools/build.mjs docs/examples/slingshot-target-lane-v2.json build/slingshot-target-lane-v2",
+    "build": "node tools/build.mjs projects/tiny-table.json build/tiny-table && node tools/build.mjs docs/examples/tiny-table-v2.json build/tiny-table-v2 && node tools/build.mjs docs/examples/slingshot-target-lane-v2.json build/slingshot-target-lane-v2 && node tools/build.mjs docs/examples/rebuilt-catalog-v2.json build/rebuilt-catalog-v2",
     "test": "node --test test/*.test.mjs"
   }
 }

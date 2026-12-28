@@ -66,6 +66,12 @@ class TestTinyTableV2(TestTinyTable):
         return os.path.join(ROOT, "build", "tiny-table-v2")
 
 
+class TestRebuiltCatalogV2(TestTinyTable):
+
+    def get_absolute_machine_path(self):
+        return os.path.join(ROOT, "build", "rebuilt-catalog-v2")
+
+
 class TestSlingshotTargetLaneV2(MpfGameTestCase):
 
     def get_config_file(self):

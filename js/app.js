@@ -8,6 +8,7 @@ import { boardExtents, footprintOffsetBounds, measureValue, resolvePart, resolve
 import {
   SNAP_STEPS, DEFAULT_SNAP, addCatalogPart, removeParts, duplicateParts, mirrorParts,
   rotateParts, setPartRotation, clampGroupDelta, moveParts, catalogItemBlockReason, snapClamp, snapTo,
+  setPartPlacementField, setBallsInstalled, troughResizeNeeded, addedValidationErrors,
 } from './domain/v2/edit.js';
 import { CATALOG_ITEMS, CATALOG_CATEGORIES, catalogProfile } from './catalog.js';
 import { newBench, act } from './domain/bench.js';
@@ -663,8 +664,6 @@ function moveSelectedByStep(dx, dy) {
   if (!ids.length) return;
   runEdit(
     () => moveParts(machine, ids, dx, dy, { step: prefs.snap, anchorId: ids[0], exact: true }),
-    null,
-    { silent: true },
   );
 }
 function doAction(action) {
@@ -1104,14 +1103,11 @@ panel.addEventListener('change', (e) => {
       const raw = e.target.value.trim();
       const v = key === 'rotation' ? (raw === '' ? NaN : Number(raw)) : parseLen(e.target.value);
       if (!Number.isFinite(v)) { toast(key === 'rotation' ? 'Enter a number of degrees' : 'Enter a length like 1\'-6 1/2"'); render(); return; }
-      if (key === 'rotation') {
-        runEdit(() => setPartRotation(machine, p.id, v, { step: prefs.snap }));
-        return;
-      }
-      const snapped = snapTo(v, 0.0625);
-      snapshot();
-      if (!setV2Placement(p, key, snapped)) { toast('This part has no placement'); render(); return; }
-      render();
+      const snapped = key === 'rotation' ? v : snapTo(v, 0.0625);
+      const result = runEdit(() => (key === 'rotation'
+        ? setPartRotation(machine, p.id, snapped, { step: prefs.snap })
+        : setPartPlacementField(machine, p.id, key, snapped, { step: 0.0625 })));
+      if (!result.ok) render();
       return;
     }
     const dimRow = e.target.closest('[data-v2-dim-block]');
@@ -1199,8 +1195,31 @@ panel.addEventListener('click', (e) => {
   const b = e.target.closest('[data-a]');
   if (b) doAction(b.dataset.a);
 });
-$('tableFields').addEventListener('change', (e) => {
+$('tableFields').addEventListener('change', async (e) => {
   if (isV2Machine()) {
+    const v2 = e.target.dataset.table;
+    if (v2 === 'ballsInstalled') {
+      const count = Number(e.target.value);
+      if (!Number.isInteger(count) || count < 1) { toast('Enter a whole number of balls, 1 or more'); render(); return; }
+      if (count === machine.game.ballsInstalled) { render(); return; }
+      const needsResize = troughResizeNeeded(machine, count);
+      if (needsResize) {
+        const agreed = await confirmBox(`Resize the trough to ${count} switch${count === 1 ? '' : 'es'} to match ${count} installed ball${count === 1 ? '' : 's'}?`, { ok: 'Resize trough' });
+        if (!agreed) {
+          const before = deepClone(machine);
+          const result = setBallsInstalled(machine, count, { resizeTrough: false });
+          if (result.ok) { snapshot(before); render(); }
+          else { toast(result.error || 'Trough was not resized', 5000); render(); }
+          return;
+        }
+      }
+      const before = deepClone(machine);
+      const result = setBallsInstalled(machine, count, { resizeTrough: needsResize });
+      if (!result.ok) { toast(result.error || 'Could not change balls installed', 5000); render(); return; }
+      snapshot(before);
+      render();
+      return;
+    }
     const tK = pendingKey('board', 'thickness');
     if (e.target.matches('[data-v2-thickness-value]')) {
       const raw = e.target.value.trim();
@@ -1342,24 +1361,61 @@ $('catalog').addEventListener('click', (e) => {
   if (!btn || btn.disabled || testing || !isV2Machine()) return;
   addCatalogByKey(btn.dataset.catalog);
 });
+function clearCatalogTimer(d) {
+  if (d && d.longPressTimer) {
+    clearTimeout(d.longPressTimer);
+    d.longPressTimer = null;
+  }
+}
+function activateCatalogDrag(d) {
+  if (!d || d.active || catalogDrag !== d) return;
+  d.active = true;
+  document.body.classList.add('catalog-dragging');
+  const item = CATALOG_ITEMS.find((entry) => entry.key === d.key);
+  catalogGhost.textContent = item ? item.name : 'Part';
+  catalogGhost.style.left = `${d.lastX}px`;
+  catalogGhost.style.top = `${d.lastY}px`;
+  catalogGhost.classList.add('show');
+  if (d.pointerType === 'touch') {
+    try { d.btn.setPointerCapture(d.pointerId); } catch { /* optional */ }
+  }
+}
+$('catalog').addEventListener('contextmenu', (e) => { if (catalogDrag) e.preventDefault(); });
 $('catalog').addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'mouse' && e.button !== 0) return;
   const btn = e.target.closest('[data-catalog]');
   if (!btn || btn.disabled || testing || !isV2Machine()) return;
-  catalogDrag = { key: btn.dataset.catalog, pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, active: false, btn };
-  try { btn.setPointerCapture(e.pointerId); } catch { /* optional */ }
+  const d = {
+    key: btn.dataset.catalog, pointerId: e.pointerId, pointerType: e.pointerType || 'mouse',
+    startX: e.clientX, startY: e.clientY, lastX: e.clientX, lastY: e.clientY,
+    active: false, btn, longPressTimer: null,
+  };
+  catalogDrag = d;
+  if (d.pointerType === 'mouse') {
+    try { btn.setPointerCapture(e.pointerId); } catch { /* optional */ }
+  } else {
+    d.longPressTimer = setTimeout(() => {
+      if (catalogDrag === d && !d.active) activateCatalogDrag(d);
+    }, 300);
+  }
 });
 function catalogPointerMove(e) {
   if (!catalogDrag || e.pointerId !== catalogDrag.pointerId) return;
-  const dist = Math.hypot(e.clientX - catalogDrag.startX, e.clientY - catalogDrag.startY);
-  if (!catalogDrag.active && dist > 6) {
-    catalogDrag.active = true;
-    document.body.classList.add('catalog-dragging');
-    const item = CATALOG_ITEMS.find((entry) => entry.key === catalogDrag.key);
-    catalogGhost.textContent = item ? item.name : 'Part';
-    catalogGhost.classList.add('show');
+  const d = catalogDrag;
+  d.lastX = e.clientX;
+  d.lastY = e.clientY;
+  const dist = Math.hypot(e.clientX - d.startX, e.clientY - d.startY);
+  if (!d.active) {
+    if (d.pointerType === 'touch') {
+      if (dist > 8) {
+        clearCatalogTimer(d);
+        catalogDrag = null;
+      }
+      return;
+    }
+    if (dist > 6) activateCatalogDrag(d);
   }
-  if (catalogDrag.active) {
+  if (d.active) {
     catalogGhost.style.left = `${e.clientX}px`;
     catalogGhost.style.top = `${e.clientY}px`;
   }
@@ -1367,6 +1423,7 @@ function catalogPointerMove(e) {
 function catalogPointerEnd(e) {
   if (!catalogDrag || e.pointerId !== catalogDrag.pointerId) return;
   const d = catalogDrag;
+  clearCatalogTimer(d);
   catalogDrag = null;
   document.body.classList.remove('catalog-dragging');
   catalogGhost.classList.remove('show');
@@ -1383,6 +1440,7 @@ function catalogPointerEnd(e) {
 document.addEventListener('pointermove', catalogPointerMove);
 document.addEventListener('pointerup', catalogPointerEnd);
 document.addEventListener('pointercancel', catalogPointerEnd);
+document.addEventListener('touchmove', (e) => { if (catalogDrag?.active) e.preventDefault(); }, { passive: false });
 
 // ---------------- stage input ----------------
 const point = (e) => {
@@ -1511,7 +1569,7 @@ sheet.addEventListener('pointerdown', (e) => {
         kind: 'rotate', id, cx: px, cy: py,
         startAngle: Math.atan2(at.y - py, at.x - px) * 180 / Math.PI,
         startRotation, currentAngle: startRotation,
-        before: deepClone(machine), moved: false,
+        before: deepClone(machine), moved: false, lastError: null,
       };
       sheet.setPointerCapture(e.pointerId);
       render();
@@ -1546,6 +1604,7 @@ sheet.addEventListener('pointerdown', (e) => {
         kind: 'move', ids: ordered.filter((pid) => base[pid]),
         activeId: anchorId, start: point(e), base,
         applied: deepClone(base), before: deepClone(machine), moved: false,
+        baselineErrors: validateProject(machine).errors, lastError: null,
       };
       sheet.setPointerCapture(e.pointerId);
     }
@@ -1603,7 +1662,13 @@ sheet.addEventListener('pointermove', (e) => {
     const p = machine.parts.find((x) => x.id === drag.id);
     if (!p || !isObject(p.placement)) return;
     const result = setPartRotation(machine, drag.id, snapped, { step: prefs.snap });
-    if (!result.ok) return;
+    if (!result.ok) {
+      if (result.error && drag.lastError !== result.error) {
+        drag.lastError = result.error;
+        toast(result.error, 5000);
+      }
+      return;
+    }
     drag.currentAngle = snapped;
     drag.moved = true;
     drawSheet(); drawChecks(); drawSelInfo();
@@ -1634,11 +1699,13 @@ sheet.addEventListener('pointermove', (e) => {
       if (p && isObject(p.placement)) previous[id] = { x: p.placement.x, y: p.placement.y };
     }
     applyMovePositions(next);
-    if (validateProject(machine).errors.length) {
+    const added = addedValidationErrors(drag.baselineErrors, validateProject(machine).errors);
+    if (added.length) {
       for (const [id, pos] of Object.entries(previous)) {
         const p = machine.parts.find((x) => x.id === id);
         if (p && isObject(p.placement)) { p.placement.x = pos.x; p.placement.y = pos.y; }
       }
+      if (drag.lastError !== added[0]) { drag.lastError = added[0]; toast(added[0], 5000); }
       return;
     }
     drag.applied = next;

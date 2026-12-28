@@ -121,7 +121,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .cat-search .inp { height: 36px; }
 .catalog-group h3 { margin: 8px 0 6px; font: 700 12px var(--font-c); letter-spacing: .5px; text-transform: uppercase; color: var(--ink-3); }
 .catalog-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.cat-item { border: 1px solid var(--line); border-radius: var(--r); background: var(--sheet); padding: 7px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; text-align: left; touch-action: none; user-select: none; -webkit-user-select: none; }
+.cat-item { border: 1px solid var(--line); border-radius: var(--r); background: var(--sheet); padding: 7px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; text-align: left; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
 .cat-item:hover:not(:disabled) { border-color: var(--ink-3); }
 .cat-item:active:not(:disabled) { border-color: var(--accent); }
 .cat-item:disabled { opacity: .55; cursor: not-allowed; }
@@ -268,10 +268,25 @@ dialog.narrow { width: min(560px, calc(100vw - 32px)); }
 }
 @media (max-width: 1279px) {
   .savestate, .issueslink { display: none; }
-}
-@media (max-width: 1750px) {
   .menus .menu:not(.compact) { display: none; }
   .menus .menu.compact { display: block; }
+}
+@media (min-width: 1280px) and (max-width: 1750px) {
+  .topbar { gap: 3px; padding: 0 8px 0 10px; font-size: 13px; }
+  .brand { font-size: 16px; gap: 6px; margin-right: 2px; }
+  .brand img { width: 24px; height: 24px; }
+  .topbar .syspill { margin-right: 2px; }
+  .topbar .syspill button { height: 27px; padding: 0 7px; font-size: 11.5px; }
+  .menu > button { padding: 7px 6px; font-size: 13px; }
+  .projname { width: clamp(96px, 10vw, 150px); margin-left: 2px; padding: 5px 5px; font-size: 13px; }
+  .savestate, .issueslink { padding: 0 5px; font-size: 11.5px; }
+  .verlink { padding: 2px 5px; font-size: 10.5px; }
+  .tbtn { padding: 0 6px; height: 32px; }
+  .pricechip { padding: 0 7px; margin-left: 1px; }
+  .pricechip b { font-size: 14px; }
+  .pricechip span { font-size: 11px; }
+  .codechip { padding: 0 7px; font-size: 12px; }
+  .topbar .btn.primary { min-height: 34px; padding: 0 9px; font-size: 13px; }
 }
 @media (max-width: 1120px) {
   .projname { display: none; }
