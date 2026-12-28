@@ -1,8 +1,8 @@
-# PinFlow project format, version 2 — design proposal
+# PinFlow project format, version 2
 
-**Status: design only.** No validator, UI, or exporter implements this yet. Version 1 remains the working format described in [PROJECT-FORMAT.md](PROJECT-FORMAT.md). This document defines the target v2 model for the component catalog and fabrication-oriented work.
+**Status:** Version 2 validation, migration, plan-view drawing, editing, reload recovery, bench and MPF export are implemented in the app. Fabrication output (DXF/NC), underside views and ghost layers remain future work. Version 1 remains described in [PROJECT-FORMAT.md](PROJECT-FORMAT.md). This document defines the v2 model for the component catalog and fabrication-oriented work.
 
-Example files (also design fixtures, not yet accepted by the app):
+Example files:
 
 - [examples/tiny-table-v2.json](examples/tiny-table-v2.json) — `projects/tiny-table.json` migrated under the rules below.
 - [examples/slingshot-target-lane-v2.json](examples/slingshot-target-lane-v2.json) — an original v2 machine with slingshots, standup targets and a rollover lane.

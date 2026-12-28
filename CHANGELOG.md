@@ -6,6 +6,11 @@ All notable changes. The version lives in `js/version.js`.
 
 ### Added
 - Version 2 format engine: pure validation, v1 migration, geometry transforms and fabrication blockers for the catalog work.
+- Version 2 tables open, save, draw, edit, reload and export in the app, with source pickers, per-part dimension overrides, format-aware start over, and an explicit Upgrade to v2 button that downloads a v1 backup first (#6).
+- The virtual bench and MPF export work on version 2 tables; unsupported part types block export and name the affected parts (#6).
+
+### Fixed
+- Version 2 validation checks footprints, holes and cutouts exactly against polygon board outlines, including narrow notches (#6).
 
 ## [0.1.1] - 2026-12-28
 

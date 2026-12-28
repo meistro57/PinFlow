@@ -142,8 +142,8 @@ function checkShape(shape, path, errors) {
         errors.push(`${path}.points[${i}]: must be a point`);
         return;
       }
-      const x = checkMeasure(point.x, `${path}.points[${i}].x`, errors);
-      const y = checkMeasure(point.y, `${path}.points[${i}].y`, errors);
+      const x = checkMeasure(point.x, `${path}.points[${i}].x`, errors, { allowNull: true });
+      const y = checkMeasure(point.y, `${path}.points[${i}].y`, errors, { allowNull: true });
       if (x !== null && y !== null) points.push({ x, y });
     });
     if (points.length === shape.points.length) checkPolygonGeometry(points, `${path}.points`, errors);
@@ -480,34 +480,79 @@ function pointInBoard(boardInfo, x, y) {
   return true;
 }
 
-function sampleSegment(a, b, samples = 8) {
-  const out = [];
-  for (let k = 0; k <= samples; k++) {
-    const t = k / samples;
-    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
-  }
-  return out;
+function distancePointToSegment(x, y, a, b) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return Math.hypot(x - a.x, y - a.y);
+  let t = ((x - a.x) * dx + (y - a.y) * dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(x - (a.x + t * dx), y - (a.y + t * dy));
 }
 
-function sampleBoundary(points, samples = 8) {
-  const out = [];
+function segmentsCrossProper(a, b, c, d) {
+  const eps = 1e-12;
+  const o1 = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const o2 = (b.x - a.x) * (d.y - a.y) - (b.y - a.y) * (d.x - a.x);
+  const o3 = (d.x - c.x) * (a.y - c.y) - (d.y - c.y) * (a.x - c.x);
+  const o4 = (d.x - c.x) * (b.y - c.y) - (d.y - c.y) * (b.x - c.x);
+  const opposite = (p, q) => (p > eps && q < -eps) || (p < -eps && q > eps);
+  return opposite(o1, o2) && opposite(o3, o4);
+}
+
+function polygonInsideBoard(points, boardInfo) {
+  const outline = boardInfo && boardInfo.outline;
+  if (!outline) return true;
+  const eps = 1e-9;
+  if (outline.kind === 'rect') {
+    return points.every((p) => p.x >= -eps && p.x <= outline.width + eps
+      && p.y >= -eps && p.y <= outline.length + eps);
+  }
+  if (outline.kind !== 'polygon') return true;
+  for (const point of points) {
+    if (!pointInPolygonBoard(point.x, point.y, outline.points)) return false;
+  }
+  const n = outline.points.length;
   for (let i = 0; i < points.length; i++) {
-    out.push(...sampleSegment(points[i], points[(i + 1) % points.length], samples));
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    for (let j = 0; j < n; j++) {
+      const c = outline.points[j];
+      const d = outline.points[(j + 1) % n];
+      if (segmentsCrossProper(a, b, c, d)) return false;
+    }
   }
-  return out;
+  return true;
 }
 
-function circleBoundaryPoints(cx, cy, radius, samples = 72) {
-  const out = [{ x: cx, y: cy }];
-  for (let i = 0; i < samples; i++) {
-    const angle = (2 * Math.PI * i) / samples;
-    out.push({ x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) });
+function circleInsideBoard(cx, cy, radius, boardInfo) {
+  const outline = boardInfo && boardInfo.outline;
+  if (!outline) return true;
+  const eps = 1e-9;
+  if (outline.kind === 'rect') {
+    return cx - radius >= -eps && cx + radius <= outline.width + eps
+      && cy - radius >= -eps && cy + radius <= outline.length + eps;
   }
-  return out;
+  if (outline.kind !== 'polygon') return true;
+  if (!pointInPolygonBoard(cx, cy, outline.points)) return false;
+  const n = outline.points.length;
+  for (let i = 0; i < n; i++) {
+    if (distancePointToSegment(cx, cy, outline.points[i], outline.points[(i + 1) % n]) < radius - eps) {
+      return false;
+    }
+  }
+  return true;
 }
 
-function shapeBoundaryBoardPoints(shape, placement) {
-  if (!isObject(shape)) return null;
+function geometryInsideBoard(geometry, boardInfo) {
+  if (!geometry) return true;
+  if (geometry.kind === 'circle') return circleInsideBoard(geometry.x, geometry.y, geometry.radius, boardInfo);
+  if (geometry.kind === 'polygon') return polygonInsideBoard(geometry.points, boardInfo);
+  return true;
+}
+
+function shapeBoardGeometry(shape, placement) {
+  if (!isObject(shape) || !isObject(placement)) return null;
   if (shape.shape === 'circle') {
     const diameter = measureValue(shape.diameter);
     if (diameter === null || diameter <= 0) return null;
@@ -516,7 +561,7 @@ function shapeBoundaryBoardPoints(shape, placement) {
     if (cx === null || cy === null) return null;
     const center = localToBoard({ x: cx, y: cy }, placement);
     if (!center) return null;
-    return circleBoundaryPoints(center.x, center.y, diameter / 2);
+    return { kind: 'circle', x: center.x, y: center.y, radius: diameter / 2 };
   }
   if (shape.shape === 'rect') {
     const width = measureValue(shape.width);
@@ -532,15 +577,42 @@ function shapeBoundaryBoardPoints(shape, placement) {
       { x: cx - width / 2, y: cy + length / 2 },
     ].map((p) => localToBoard(p, placement));
     if (corners.some((p) => !p)) return null;
-    return sampleBoundary(corners);
+    return { kind: 'polygon', points: corners };
   }
   if (shape.shape === 'polygon') {
     if (!Array.isArray(shape.points) || shape.points.length < 3) return null;
     const points = shape.points.map((p) => localToBoard(p, placement));
     if (points.some((p) => !p)) return null;
-    return sampleBoundary(points);
+    return { kind: 'polygon', points };
   }
   return null;
+}
+
+function holeBoardGeometry(hole, placement) {
+  if (!isObject(hole)) return null;
+  const x = measureValue(hole.x);
+  const y = measureValue(hole.y);
+  const diameter = measureValue(hole.diameter);
+  if (x === null || y === null || diameter === null || diameter <= 0) return null;
+  const center = localToBoard({ x, y }, placement);
+  if (!center) return null;
+  return { kind: 'circle', x: center.x, y: center.y, radius: diameter / 2 };
+}
+
+function partIdOf(part, fallback = 'part') {
+  return typeof part?.id === 'string' && part.id ? part.id : fallback;
+}
+
+function validateFootprintInBoard(project, part, boardInfo, errors) {
+  if (!isObject(part) || !isObject(part.placement)) return;
+  if (!boardInfo || !boardInfo.outline || boardInfo.outline.kind !== 'polygon') return;
+  const resolved = resolvePart(project, part);
+  if (!resolved || !isObject(resolved.footprint)) return;
+  const geometry = shapeBoardGeometry(resolved.footprint, part.placement);
+  if (!geometry) return;
+  if (!geometryInsideBoard(geometry, boardInfo)) {
+    errors.push(`${partIdOf(part)}: footprint is outside the board outline (off the playfield)`);
+  }
 }
 
 function validateMountingInBoard(project, part, boardInfo, errors) {
@@ -549,18 +621,13 @@ function validateMountingInBoard(project, part, boardInfo, errors) {
   const resolved = resolvePart(project, part);
   if (!resolved || !isObject(resolved.mounting)) return;
   const mounting = resolved.mounting;
-  const partId = typeof part.id === 'string' && part.id ? part.id : 'part';
+  const partId = partIdOf(part);
   if (Array.isArray(mounting.holes)) {
     mounting.holes.forEach((hole, i) => {
       if (!isObject(hole)) return;
-      const x = measureValue(hole.x);
-      const y = measureValue(hole.y);
-      const diameter = measureValue(hole.diameter);
-      if (x === null || y === null || diameter === null || diameter <= 0) return;
-      const center = localToBoard({ x, y }, part.placement);
-      if (!center) return;
-      const points = circleBoundaryPoints(center.x, center.y, diameter / 2);
-      if (points.some((p) => !pointInBoard(boardInfo, p.x, p.y))) {
+      const geometry = holeBoardGeometry(hole, part.placement);
+      if (!geometry) return;
+      if (!geometryInsideBoard(geometry, boardInfo)) {
         const holeId = typeof hole.id === 'string' && hole.id ? hole.id : `hole ${i + 1}`;
         errors.push(`${partId}: hole "${holeId}" is outside the board outline`);
       }
@@ -569,9 +636,9 @@ function validateMountingInBoard(project, part, boardInfo, errors) {
   if (Array.isArray(mounting.cutouts)) {
     mounting.cutouts.forEach((cutout, i) => {
       if (!isObject(cutout) || !isObject(cutout.shape)) return;
-      const points = shapeBoundaryBoardPoints(cutout.shape, part.placement);
-      if (!points) return;
-      if (points.some((p) => !pointInBoard(boardInfo, p.x, p.y))) {
+      const geometry = shapeBoardGeometry(cutout.shape, part.placement);
+      if (!geometry) return;
+      if (!geometryInsideBoard(geometry, boardInfo)) {
         const cutoutId = typeof cutout.id === 'string' && cutout.id ? cutout.id : `cutout ${i + 1}`;
         errors.push(`${partId}: cutout "${cutoutId}" is outside the board outline`);
       }
@@ -672,7 +739,10 @@ function validateParts(project, profiles, boardInfo, errors, warnings) {
         const bounds = partFootprintBounds(project, part);
         if (bounds && (bounds.minX < -1e-9 || bounds.maxX > extents.width + 1e-9
           || bounds.minY < -1e-9 || bounds.maxY > extents.length + 1e-9)) off = true;
+        const originOutsidePolygon = boardInfo.outline && boardInfo.outline.kind === 'polygon'
+          && !pointInPolygonBoard(px, py, boardInfo.outline.points);
         if (off) errors.push(`${id}: off the playfield`);
+        else if (originOutsidePolygon) errors.push(`${id}: origin is outside the board outline (off the playfield)`);
       }
       if (part.type === 'flipper' && ['left', 'right'].includes(part.side)) {
         const mirrored = part.placement.mirror === true;
@@ -681,6 +751,7 @@ function validateParts(project, profiles, boardInfo, errors, warnings) {
       }
     }
     validateMountingInBoard(project, part, boardInfo, errors);
+    validateFootprintInBoard(project, part, boardInfo, errors);
 
     if (has(part, 'overrides')) {
       if (part.overrides === null || !isObject(part.overrides)) {

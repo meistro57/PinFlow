@@ -1,11 +1,14 @@
 // PinFlow project -> Mission Pinball Framework config. Targets MPF 0.81.0 (requirements.txt).
-import { validate, switchList } from '../domain/machine.js';
+import { validate as validateV1, switchList as switchListV1 } from '../domain/machine.js';
+import { validateV2 } from '../domain/v2/validate.js';
+import { switchListV2 } from '../domain/v2/model.js';
+import { mpfSupportFor } from './support.js';
 
-/** Returns { "relative/path": "file contents" } for an MPF machine folder. */
-export function exportMpf(m) {
-  const { errors } = validate(m);
-  if (errors.length) throw new Error(`Machine has errors:\n- ${errors.join('\n- ')}`);
+const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const has = (obj, key) => obj !== null && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
+const blocked = (p, reason) => `MPF export blocked: ${p.id} (${p.type}, profile ${p.profile}): ${reason}`;
 
+function buildMpf(m, switchList) {
   const switches = [], coils = [], lights = [], flippers = [], autofire = [], devices = [], scoring = [], shows = [];
   const plunger = m.parts.find((p) => p.type === 'plunger');
 
@@ -35,6 +38,14 @@ export function exportMpf(m) {
         autofire.push(`  a_${p.id}:`, `    coil: c_${p.id}`, `    switch: s_${p.id}`);
         shows.push(`  s_${p.id}_active:`, '    flash:', '      speed: 10', '      loops: 2',
           '      show_tokens:', `        lights: l_${p.id}`);
+        break;
+      case 'slingshot':
+        addCoil(`c_${p.id}`, p.coil, p.pulseMs);
+        autofire.push(`  a_${p.id}:`, `    coil: c_${p.id}`, `    switch: s_${p.id}_switch`);
+        if (p.light !== undefined) lights.push(`  l_${p.id}:`, `    number: ${p.light}`, '    subtype: matrix');
+        break;
+      case 'rollover':
+        if (p.light !== undefined) lights.push(`  l_${p.id}:`, `    number: ${p.light}`, '    subtype: matrix');
         break;
       case 'plunger':
         devices.push(`  bd_${p.id}:`, `    ball_switches: s_${p.id}_lane`, '    mechanical_eject: true',
@@ -75,4 +86,33 @@ export function exportMpf(m) {
     ...section('show_player', shows),
   ].join('\n');
   return { 'config/config.yaml': config, 'modes/base/config/base.yaml': base };
+}
+
+function exportMpfV1(m) {
+  const { errors } = validateV1(m);
+  if (errors.length) throw new Error(`Machine has errors:\n- ${errors.join('\n- ')}`);
+  return buildMpf(m, switchListV1);
+}
+
+export function exportMpfV2(m) {
+  const profiles = isObject(m) && isObject(m.catalog) && isObject(m.catalog.profiles) ? m.catalog.profiles : {};
+  const blockers = [];
+  const parts = isObject(m) && Array.isArray(m.parts) ? m.parts : [];
+  for (const p of parts) {
+    if (!isObject(p)) continue;
+    const entry = mpfSupportFor(p.type);
+    if (!entry.enabled) blockers.push(blocked(p, entry.reason));
+    else if (typeof p.profile !== 'string' || !has(profiles, p.profile) || !isObject(profiles[p.profile])) {
+      blockers.push(blocked(p, `profile "${String(p.profile)}" is missing or unknown`));
+    }
+  }
+  if (blockers.length) throw new Error(blockers.join('\n'));
+  const { errors } = validateV2(m);
+  if (errors.length) throw new Error(`Machine has errors:\n- ${errors.join('\n- ')}`);
+  return buildMpf(m, switchListV2);
+}
+
+/** Returns { "relative/path": "file contents" } for an MPF machine folder. */
+export function exportMpf(m) {
+  return isObject(m) && m.version === 2 ? exportMpfV2(m) : exportMpfV1(m);
 }
