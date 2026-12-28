@@ -8,6 +8,7 @@ import { drawSvg, SCALE, PAD } from './draw-svg.js';
 import { zip } from './zip.js';
 
 const KEY = 'pinflow.machine';
+const BACKUP_KEY = 'pinflow.machine.backup';
 const PREFS_KEY = 'pinflow.prefs';
 const VERSION = '0.1.0';
 const $ = (id) => document.getElementById(id);
@@ -103,7 +104,7 @@ function drawPanel() {
     + Object.entries(LENGTHS).filter(([k]) => p[k] !== undefined).map(([k, n]) => row(k, n, inch(p[k]))).join('')
     + Object.entries(NUMBERS).filter(([k]) => p[k] !== undefined).map(([k, n]) => row(k, n, p[k])).join('')
     + machine.rules.filter((r) => r.when === p.id).map((r) => row('addScore', 'Points', r.addScore)).join('') + '</div>'
-    + (p.type === 'bumper' ? `<button class="btn danger" id="remove" type="button">${icon('trash')}Remove bumper</button>` : '')
+    + (p.type === 'bumper' ? `<button class="btn danger" id="remove" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove bumper</button>` : '')
     + '</div>';
 }
 function drawTable() {
@@ -126,7 +127,7 @@ function drawSelInfo() {
   el.hidden = false;
   const place = p.x !== undefined ? `${inch(p.x)}, ${inch(p.y)}` : '';
   el.innerHTML = `<b>${esc(label(p))}</b> <span class="tag">${esc(p.type)}</span>${place ? ` · <span style="color:var(--ink-3)">${esc(place)}</span>` : ''}`
-    + `<div class="acts">${p.type === 'bumper' ? `<button class="btn small danger" data-a="del" type="button">${icon('trash')}Remove</button>` : ''}<button class="btn small ghost" data-a="none" type="button">Done</button></div>`;
+    + `<div class="acts">${p.type === 'bumper' ? `<button class="btn small danger" data-a="del" type="button"${testing ? ' disabled' : ''}>${icon('trash')}Remove</button>` : ''}<button class="btn small ghost" data-a="none" type="button">Done</button></div>`;
   el.querySelector('[data-a="del"]')?.addEventListener('click', removeSelected);
   el.querySelector('[data-a="none"]').onclick = () => { selected = null; render(); };
 }
@@ -151,7 +152,7 @@ function drawSummary() {
   $('kParts').textContent = m.parts.length;
   $('kSwitches').textContent = switchList(m).length;
   $('kRules').textContent = m.rules.length;
-  $('tbSize').textContent = `${m.playfield.width} × ${m.playfield.length} in`;
+  $('tbSize').textContent = `${ftIn(m.playfield.width)} × ${ftIn(m.playfield.length)}`;
   $('tbParts').textContent = `${m.parts.length} part${m.parts.length === 1 ? '' : 's'}`;
 }
 function syncTabs() {
@@ -191,7 +192,8 @@ function drawBench() {
 // ---------------- actions ----------------
 function render() {
   if (document.activeElement !== $('name')) $('name').value = machine.name;
-  $('undo').disabled = !undo.length; $('redo').disabled = !redo.length;
+  $('add').disabled = testing;
+  $('undo').disabled = testing || !undo.length; $('redo').disabled = testing || !redo.length;
   drawSheet(); drawParts(); drawPanel(); drawTable(); drawSelInfo(); syncTabs(); drawSummary(); drawChecks(); updateTools(); store();
   if (testing) resetBench();
 }
@@ -208,6 +210,7 @@ function setSumTab(id) { sumTab = id; syncTabs(); }
 function togglePref(k) { prefs[k] = !prefs[k]; savePrefs(); updateTools(); drawSheet(); }
 
 function addBumper() {
+  if (testing) return;
   const free = (keys) => {
     const used = new Set(machine.parts.flatMap((p) => keys.flatMap((k) => p[k] ?? [])));
     let n = 1; while (used.has(n)) n++; return n;
@@ -221,12 +224,17 @@ function addBumper() {
   selected = `bumper_${i}`; render();
 }
 function removeSelected() {
+  if (testing) return;
   const p = part();
   if (!p) return;
   if (p.type !== 'bumper') { toast('Only bumpers can be removed in this slice'); return; }
   snapshot();
-  machine.parts = machine.parts.filter((x) => x.id !== selected);
-  machine.rules = machine.rules.filter((x) => x.when !== selected);
+  const id = p.id;
+  machine.parts = machine.parts.filter((x) => x.id !== id);
+  machine.rules = machine.rules.filter((x) => x.when !== id);
+  if (machine.initialState && Array.isArray(machine.initialState.activeSwitches)) {
+    machine.initialState.activeSwitches = machine.initialState.activeSwitches.filter((s) => s !== id);
+  }
   selected = null; render();
 }
 function saveFile() {
@@ -267,11 +275,11 @@ const MENUS = [
     ['Export to MPF', exportZip, 'down'],
   ] },
   { name: 'Edit', items: [
-    ['Undo', () => step(undo, redo), null, 'Ctrl+Z'],
-    ['Redo', () => step(redo, undo), null, 'Ctrl+Y'],
+    ['Undo', () => step(undo, redo), null, 'Ctrl+Z', null, () => testing || !undo.length],
+    ['Redo', () => step(redo, undo), null, 'Ctrl+Y', null, () => testing || !redo.length],
     '-',
-    ['Add bumper', addBumper, 'plus'],
-    ['Remove selected bumper', removeSelected, 'trash', 'Del'],
+    ['Add bumper', addBumper, 'plus', null, null, () => testing],
+    ['Remove selected bumper', removeSelected, 'trash', 'Del', null, () => testing || !part() || part().type !== 'bumper'],
   ] },
   { name: 'View', items: [
     ['Zoom to fit', fitView, 'fit', 'F'],
@@ -302,7 +310,11 @@ function buildMenus() {
   const els = [...nav.querySelectorAll('.menu')];
   const lists = [...MENUS.map(listFor), MENUS.flatMap(listFor)];
   const refreshChecks = () => els.forEach((el, i) => {
-    el.querySelectorAll('.drop > button').forEach((b, k) => { if (lists[i][k][4]) b.setAttribute('aria-checked', String(lists[i][k][4]())); });
+    el.querySelectorAll('.drop > button').forEach((b, k) => {
+      const it = lists[i][k];
+      if (it[4]) b.setAttribute('aria-checked', String(it[4]()));
+      b.disabled = it[5] ? !!it[5]() : false;
+    });
   });
   els.forEach((el, i) => {
     el.querySelector(':scope > button').onclick = (e) => {
@@ -568,7 +580,57 @@ addEventListener('keydown', (e) => {
 });
 
 // ---------------- boot ----------------
+const finiteNum = (v) => typeof v === 'number' && Number.isFinite(v);
+function isDrawable(m) {
+  if (!m || typeof m !== 'object' || Array.isArray(m)) return false;
+  if (!m.playfield || !finiteNum(m.playfield.width) || !finiteNum(m.playfield.length)
+    || m.playfield.width <= 0 || m.playfield.length <= 0) return false;
+  if (!Array.isArray(m.parts) || !Array.isArray(m.rules) || !m.game || typeof m.game !== 'object') return false;
+  for (const p of m.parts) {
+    if (!p || typeof p !== 'object' || typeof p.id !== 'string' || typeof p.type !== 'string') return false;
+    if (p.x !== undefined && (!finiteNum(p.x) || !finiteNum(p.y))) return false;
+    if (p.type === 'bumper' && !finiteNum(p.diameter)) return false;
+    if (p.type === 'flipper' && (!finiteNum(p.batLength) || !finiteNum(p.restAngle))) return false;
+    if (p.type === 'plunger' && !finiteNum(p.laneWidth)) return false;
+    if (p.type === 'trough' && (!Array.isArray(p.switches) || !finiteNum(p.drainWidth))) return false;
+  }
+  return true;
+}
+function showLoadFailure({ raw, reasons }) {
+  const api = openDialog({
+    title: 'Saved project could not be opened',
+    narrow: true,
+    body: `<div class="md"><p>The saved project could not be drawn safely, so it was not used. The original text is kept under <code>${BACKUP_KEY}</code> in this browser.</p><ul>${reasons.slice(0, 5).map((r) => `<li>${esc(r)}</li>`).join('')}</ul><p>A starter table is open instead. Download the backup to inspect or repair the file.</p></div>`,
+    foot: `<button class="btn" type="button" data-dismiss>Continue</button><button class="btn primary" type="button" data-download-backup>${icon('down')}Download backup</button>`,
+  });
+  api.root.querySelector('[data-download-backup]').onclick = () => { download('pinflow-saved-backup.json', raw, 'application/json'); toast('Backup downloaded'); };
+  api.root.querySelector('[data-dismiss]').onclick = () => api.close();
+}
+
 buildMenus();
-try { const m = JSON.parse(localStorage.getItem(KEY)); if (m && !validate(m).errors.length) machine = m; } catch { /* start fresh */ }
+let loadFailure = null;
+let loadedErrors = 0;
+try {
+  const raw = localStorage.getItem(KEY);
+  if (raw !== null) {
+    let parsed;
+    let parseError = false;
+    try { parsed = JSON.parse(raw); } catch { parseError = true; }
+    if (parseError) {
+      try { localStorage.setItem(BACKUP_KEY, raw); } catch { /* storage unavailable */ }
+      loadFailure = { raw, reasons: ['The saved project is not valid JSON.'] };
+    } else if (isDrawable(parsed)) {
+      machine = parsed;
+      loadedErrors = validate(machine).errors.length;
+    } else {
+      try { localStorage.setItem(BACKUP_KEY, raw); } catch { /* storage unavailable */ }
+      const errors = validate(parsed).errors;
+      loadFailure = { raw, reasons: errors.length ? errors : ['The saved project is missing structure needed to draw the playfield.'] };
+    }
+  }
+} catch { /* storage unavailable */ }
 machine ??= await starter();
+if (loadedErrors) { sumTab = 'checks'; $('app').classList.add('show-summary'); }
 render();
+if (loadedErrors) toast(`Loaded saved project with ${loadedErrors} error${loadedErrors === 1 ? '' : 's'}: see Checks`, 6000);
+if (loadFailure) showLoadFailure(loadFailure);

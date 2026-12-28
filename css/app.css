@@ -55,6 +55,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .menu.open .drop { display: block; }
 .drop button { display: flex; width: 100%; align-items: center; gap: 10px; background: none; border: 0; padding: 8px 10px; border-radius: 6px; cursor: pointer; text-align: left; }
 .drop button:hover { background: var(--sheet-2); }
+.drop button:disabled { opacity: .45; cursor: default; }
 .drop button kbd { margin-left: auto; font: 500 12px var(--font-c); color: var(--ink-3); }
 .drop hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 .drop button[aria-checked=true]::after { content: '✓'; margin-left: auto; color: var(--blue); font-weight: 700; }
