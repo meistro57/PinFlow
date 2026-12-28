@@ -76,7 +76,7 @@ Logic Composer development ([#7](https://github.com/meistro57/PinFlow/issues/7),
 ## v0.6 — Media and portable games
 
 - [ ] Integrate an appropriate MPF media controller; show/event timeline and asset bookkeeping.
-- [ ] Versioned cartridge packages with schema, dependencies and compatibility metadata.
+- [ ] Versioned cartridge packages with schema, dependencies and compatibility metadata; share original game packages without proprietary artwork, sound, or ROM assets unless authorized.
 - [ ] Asset licensing/provenance, safe import checks and migration.
 - [ ] Optional StageMind event integration; no remote coil control.
 
@@ -84,7 +84,11 @@ Logic Composer development ([#7](https://github.com/meistro57/PinFlow/issues/7),
 
 ## v0.7+ — Advanced studio
 
-- [ ] Mechanical simulation and 3D preview; calibrate against measured physical behavior.
+- [ ] Mechanical simulation and 3D preview; calibrate against measured physical behavior. Include ball paths, gravity/slope, ramp elevation and passage, flipper envelopes, and measured ball speed/clearance where available.
+- [ ] Custom component builder with measured footprints, mounting features, collision envelopes and source/version metadata; reusable user-owned library and compatible substitutions.
+- [ ] Custom ramp and bracket design, 3D-printable original brackets/mechanisms, export to appropriate model formats; validate fit, material suitability and verified dimensions before fabrication.
+- [ ] Full-scale tiled print templates for drilling and placement, scale-check marks, revision-linked assembly drawings and service access documentation.
+- [ ] Virtual machine commissioning: replay scripted faults and game scenarios, check device assignments, recorded diagnostics and operator/maintenance mode without energizing hardware.
 - [ ] Advanced modes, multiball, ball tracking and operator tests.
 - [ ] Optional AI suggestions with explicit approval and no access to physical arming.
 - [ ] Explore arcade mechanisms, magnetic experiments and interactive exhibit profiles.
