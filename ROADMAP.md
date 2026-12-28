@@ -31,6 +31,29 @@ Status: **pre-alpha**. Version numbers are proposed milestone targets, not relea
 
 **Gate:** sample machine produces consistent layout, device map and export.
 
+### Expanded playfield and fabrication track
+
+Owner direction: **TrackFlow is the primary visual and interaction reference.** PinFlow should feel like a Flow-family engineering planner with a component library, central scaled drawing stage, and properties/checks inspector, rather than a separate dashboard.
+
+The following missions form a parallel design-to-build track. They are proposed capabilities, not current features; the shared project geometry and ID model must precede downstream integrations.
+
+| Mission | Deliverable | Dependencies |
+| --- | --- | --- |
+| [#3](https://github.com/meistro57/PinFlow/issues/3) | TrackFlow-style shell, tools and navigation | Foundation |
+| [#4](https://github.com/meistro57/PinFlow/issues/4) | Robust import and export validation | Foundation |
+| [#5](https://github.com/meistro57/PinFlow/issues/5) | CI and reproducible virtual tests | Foundation |
+| [#6](https://github.com/meistro57/PinFlow/issues/6) | Component catalog, scaled placement, mounting geometry and shared datum | #3, #4 |
+| [#9](https://github.com/meistro57/PinFlow/issues/9) | Artwork layers, full-scale print exports and registration | #6 |
+| [#10](https://github.com/meistro57/PinFlow/issues/10) | Light/inserts placement, logical mapping and virtual shows | #6 |
+| [#11](https://github.com/meistro57/PinFlow/issues/11) | Fabrication geometry, DXF, reviewed CNC/NC post-processing and preview | #6 |
+| [#12](https://github.com/meistro57/PinFlow/issues/12) | Underside wiring, connector mapping and harness schedules | #6, #10 for lighting |
+| [#13](https://github.com/meistro57/PinFlow/issues/13) | Cabinet, mechanical assembly and service-clearance preview | #6 |
+| [#14](https://github.com/meistro57/PinFlow/issues/14) | Inventory, BOM, drawing sheets, versioned fabrication package | Relevant downstream modules |
+
+Design, artwork, lighting, mounting, wiring and machining views share stable component IDs, measured geometry, a datum and explicit top/bottom transforms. All output preserves verification status. A component change invalidates affected derived exports. No machining from placeholder geometry; NC generation requires a documented target postprocessor and verified setup, offline preview and deliberate review. No machine control. No energized hardware until independently qualified.
+
+Logic Composer development ([#7](https://github.com/meistro57/PinFlow/issues/7), [#8](https://github.com/meistro57/PinFlow/issues/8)) continues as a separate track and uses the same logical device IDs. Future simulation may include ball paths, ramp heights, slope and measured behavior; it is not yet a physics-accurate digital twin.
+
 ## v0.4 — MPF runtime and diagnostics
 
 - [ ] Supervised local MPF startup/shutdown; runtime event adapter.
