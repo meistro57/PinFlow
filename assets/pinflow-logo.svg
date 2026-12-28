@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-labelledby="title desc">
+<title id="title">PinFlow</title><desc id="desc">A chrome pinball travels through an amber circuit shaped like a pinball playfield beside the PinFlow wordmark.</desc>
+<defs>
+ <linearGradient id="bg" x2="1" y2="1"><stop stop-color="#101923"/><stop offset="1" stop-color="#172b36"/></linearGradient>
+ <linearGradient id="amber" x2="1" y2="1"><stop stop-color="#ffdb7a"/><stop offset="1" stop-color="#e58c24"/></linearGradient>
+ <radialGradient id="steel" cx=".32" cy=".25" r=".85"><stop stop-color="#fff"/><stop offset=".31" stop-color="#cedae2"/><stop offset=".62" stop-color="#748e9f"/><stop offset="1" stop-color="#263a4a"/></radialGradient>
+</defs>
+<rect x="2" y="2" width="956" height="296" rx="28" fill="url(#bg)" stroke="#334553" stroke-width="4"/>
+<g transform="translate(35 25)">
+ <path d="M32 198V70Q32 26 76 26H166Q214 26 214 74V175L181 220H66Z" fill="#0b141e" stroke="#e8a440" stroke-width="5"/>
+ <path d="M52 123V72Q52 46 78 46H159Q190 46 190 78V116" fill="none" stroke="#46616e" stroke-width="3"/>
+ <g fill="#152733" stroke="#577584" stroke-width="3"><circle cx="85" cy="93" r="19"/><circle cx="153" cy="114" r="19"/></g>
+ <path d="M62 186L107 207M185 186L140 207" stroke="url(#amber)" stroke-width="13" stroke-linecap="round"/>
+ <path d="M108 178C137 153 184 150 183 91C181 51 138 50 116 74" fill="none" stroke="#ffc25b" stroke-width="5" stroke-linecap="round" stroke-dasharray="11 10"/>
+ <circle cx="116" cy="74" r="18" fill="url(#steel)" stroke="#f2f5f8" stroke-width="1.5"/>
+ <path d="M109 65L117 62" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#ffc25b"><circle cx="108" cy="178" r="5"/><circle cx="183" cy="149" r="5"/></g>
+</g>
+<g font-family="DejaVu Sans,Arial,sans-serif">
+ <text x="288" y="158" font-size="112" font-weight="800" letter-spacing="-5" fill="#edf4f7">Pin<tspan fill="#ffbd54">Flow</tspan></text>
+ <path d="M294 180H900" stroke="#45616f" stroke-width="2"/>
+ <text x="294" y="218" font-size="24" font-weight="600" letter-spacing="2.8" fill="#b6c9d4">IMAGINE IT. WIRE IT. PLAY IT.</text>
+</g></svg>
