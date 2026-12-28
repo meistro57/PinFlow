@@ -4,6 +4,9 @@ All notable changes. The version lives in `js/version.js`.
 
 ## [Unreleased]
 
+### Added
+- Version 2 format engine: pure validation, v1 migration, geometry transforms and fabrication blockers for the catalog work.
+
 ## [0.1.1] - 2026-12-28
 
 ### Added
