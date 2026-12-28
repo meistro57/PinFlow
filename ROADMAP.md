@@ -90,7 +90,7 @@ Logic Composer development ([#7](https://github.com/meistro57/PinFlow/issues/7),
 - [ ] Full-scale tiled print templates for drilling and placement, scale-check marks, revision-linked assembly drawings and service access documentation.
 - [ ] Virtual machine commissioning: replay scripted faults and game scenarios, check device assignments, recorded diagnostics and operator/maintenance mode without energizing hardware.
 - [ ] Advanced modes, multiball, ball tracking and operator tests.
-- [ ] Optional AI suggestions with explicit approval and no access to physical arming.
+- [ ] AI-assisted design and engineering copilot ([#15](https://github.com/meistro57/PinFlow/issues/15)): opt-in provider-neutral assistant, local/mock first. Draft original themes, layouts, rules, lighting cues, documentation and test cases; explain validation/diagnostics using evidence; present structured, schema-validated, reversible proposals with explicit human approval. No guessed electrical/machining settings, no CNC execution or physical arming, no mandatory paid service.
 - [ ] Explore arcade mechanisms, magnetic experiments and interactive exhibit profiles.
 
 ## v1.0 — Release candidate
