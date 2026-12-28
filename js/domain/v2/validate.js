@@ -6,6 +6,7 @@ import { localToBoard, measureValue, resolvePart, sweepTip } from './geometry.js
 
 const SOURCES = ['placeholder', 'design', 'datasheet', 'measured'];
 const BLOCKS = ['footprint', 'mounting', 'clearance', 'movingEnvelope'];
+const MAX_BOARD_THICKNESS_IN = 2;
 const KNOWN_TYPES = ['flipper', 'bumper', 'plunger', 'trough', 'button', 'slingshot', 'target', 'rollover'];
 const REQUIRED_FIELDS = {
   flipper: ['switch', 'mainCoil', 'holdCoil', 'pulseMs', 'side'],
@@ -23,6 +24,7 @@ const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isInt = (v) => Number.isSafeInteger(v);
 const idOk = (v) => typeof v === 'string' && /^[a-z][a-z0-9_]*$/.test(v);
 const has = (obj, key) => obj !== null && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
+const shapeOffset = (shape, key) => (has(shape, key) ? measureValue(shape[key]) : 0);
 
 function checkMeasure(m, path, errors, { allowNull = false, positive = false } = {}) {
   if (m === null) {
@@ -201,6 +203,14 @@ function checkMounting(mounting, path, errors) {
   else mounting.holes.forEach((hole, i) => checkHole(hole, `${path}.holes[${i}]`, errors));
   if (!Array.isArray(mounting.cutouts)) errors.push(`${path}.cutouts: must be a list`);
   else mounting.cutouts.forEach((cutout, i) => checkCutout(cutout, `${path}.cutouts[${i}]`, errors));
+  const seenIds = new Set();
+  const checkId = (id) => {
+    if (typeof id !== 'string' || !id.trim()) return;
+    if (seenIds.has(id)) errors.push(`${path}: duplicate hole or cutout id "${id}"`);
+    else seenIds.add(id);
+  };
+  if (Array.isArray(mounting.holes)) mounting.holes.forEach((hole) => { if (isObject(hole)) checkId(hole.id); });
+  if (Array.isArray(mounting.cutouts)) mounting.cutouts.forEach((cutout) => { if (isObject(cutout)) checkId(cutout.id); });
 }
 
 function checkClearance(clearance, path, errors) {
@@ -288,13 +298,13 @@ function checkProfile(pid, profile, errors) {
 }
 
 function validateBoard(board, errors) {
+  const info = { extents: null, outline: null, thickness: null };
   if (!isObject(board)) {
     errors.push('board: must be an object');
-    return null;
+    return info;
   }
   if (board.datum !== 'top-bottom-left') errors.push('board.datum: must be "top-bottom-left"');
   if (has(board, 'datumNote') && typeof board.datumNote !== 'string') errors.push('board.datumNote: must be a string');
-  let extents = null;
   const outline = board.outline;
   if (!isObject(outline)) {
     errors.push('board.outline: must be an object');
@@ -311,7 +321,10 @@ function validateBoard(board, errors) {
     if (length !== null && length > MAX_PLAYFIELD_IN) {
       errors.push(`board.outline.length: must be at most ${MAX_PLAYFIELD_IN} inches (10'-0")`);
     }
-    if (width !== null && length !== null) extents = { width, length };
+    if (width !== null && length !== null) {
+      info.extents = { width, length };
+      info.outline = { kind: 'rect', width, length };
+    }
   } else if (outline.kind === 'polygon') {
     if (!Array.isArray(outline.points)) {
       errors.push('board.outline.points: must be a list');
@@ -339,15 +352,22 @@ function validateBoard(board, errors) {
         }
         if (maxX > MAX_PLAYFIELD_IN) errors.push(`board.outline.width: must be at most ${MAX_PLAYFIELD_IN} inches (10'-0")`);
         if (maxY > MAX_PLAYFIELD_IN) errors.push(`board.outline.length: must be at most ${MAX_PLAYFIELD_IN} inches (10'-0")`);
-        extents = { width: maxX, length: maxY };
+        info.extents = { width: maxX, length: maxY };
+        info.outline = { kind: 'polygon', points };
       }
     }
   } else {
     errors.push('board.outline.kind: must be rect or polygon');
   }
   if (!has(board, 'thickness')) errors.push('board.thickness: missing (use null when unknown)');
-  else if (board.thickness !== null) checkMeasure(board.thickness, 'board.thickness', errors, { positive: true });
-  return extents;
+  else if (board.thickness !== null) {
+    const thickness = checkMeasure(board.thickness, 'board.thickness', errors, { positive: true });
+    info.thickness = thickness;
+    if (thickness !== null && thickness > MAX_BOARD_THICKNESS_IN) {
+      errors.push(`board.thickness: must be at most ${MAX_BOARD_THICKNESS_IN} inches`);
+    }
+  }
+  return info;
 }
 
 function switchNames(parts) {
@@ -370,8 +390,9 @@ function resolvedBumperCircle(project, part) {
   if (!resolved || !isObject(resolved.footprint) || resolved.footprint.shape !== 'circle') return null;
   const diameter = measureValue(resolved.footprint.diameter);
   if (diameter === null || diameter <= 0) return null;
-  const ox = measureValue(resolved.footprint.x) ?? 0;
-  const oy = measureValue(resolved.footprint.y) ?? 0;
+  const ox = shapeOffset(resolved.footprint, 'x');
+  const oy = shapeOffset(resolved.footprint, 'y');
+  if (ox === null || oy === null) return null;
   const center = localToBoard({ x: ox, y: oy }, part.placement);
   if (!center || !isNum(center.x) || !isNum(center.y)) return null;
   return { id: part.id, x: center.x, y: center.y, radius: diameter / 2 };
@@ -391,10 +412,10 @@ function partFootprintBounds(project, part) {
   if (shape.shape === 'circle') {
     const diameter = measureValue(shape.diameter);
     if (diameter === null || diameter <= 0) return null;
-    const center = localToBoard({
-      x: measureValue(shape.x) ?? 0,
-      y: measureValue(shape.y) ?? 0,
-    }, part.placement);
+    const cx = shapeOffset(shape, 'x');
+    const cy = shapeOffset(shape, 'y');
+    if (cx === null || cy === null) return null;
+    const center = localToBoard({ x: cx, y: cy }, part.placement);
     if (!center) return null;
     const r = diameter / 2;
     return { minX: center.x - r, maxX: center.x + r, minY: center.y - r, maxY: center.y + r };
@@ -403,8 +424,9 @@ function partFootprintBounds(project, part) {
     const width = measureValue(shape.width);
     const length = measureValue(shape.length);
     if (width === null || length === null || width <= 0 || length <= 0) return null;
-    const cx = measureValue(shape.x) ?? 0;
-    const cy = measureValue(shape.y) ?? 0;
+    const cx = shapeOffset(shape, 'x');
+    const cy = shapeOffset(shape, 'y');
+    if (cx === null || cy === null) return null;
     const corners = [
       { x: cx - width / 2, y: cy - length / 2 },
       { x: cx + width / 2, y: cy - length / 2 },
@@ -423,7 +445,179 @@ function partFootprintBounds(project, part) {
   return null;
 }
 
-function validateParts(project, profiles, extents, errors, warnings) {
+function pointOnBoardEdge(x, y, a, b) {
+  const eps = 1e-9;
+  const crossValue = (x - a.x) * (b.y - a.y) - (y - a.y) * (b.x - a.x);
+  if (Math.abs(crossValue) > eps * Math.max(1, Math.abs(b.x - a.x) + Math.abs(b.y - a.y))) return false;
+  return x >= Math.min(a.x, b.x) - eps && x <= Math.max(a.x, b.x) + eps
+    && y >= Math.min(a.y, b.y) - eps && y <= Math.max(a.y, b.y) + eps;
+}
+
+function pointInPolygonBoard(x, y, points) {
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    if (pointOnBoardEdge(x, y, points[j], points[i])) return true;
+  }
+  let inside = false;
+  for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+    const a = points[j];
+    const b = points[i];
+    if ((a.y > y) !== (b.y > y)) {
+      const xAtY = ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x;
+      if (x < xAtY) inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function pointInBoard(boardInfo, x, y) {
+  const outline = boardInfo && boardInfo.outline;
+  if (!outline) return true;
+  const eps = 1e-9;
+  if (outline.kind === 'rect') {
+    return x >= -eps && x <= outline.width + eps && y >= -eps && y <= outline.length + eps;
+  }
+  if (outline.kind === 'polygon') return pointInPolygonBoard(x, y, outline.points);
+  return true;
+}
+
+function sampleSegment(a, b, samples = 8) {
+  const out = [];
+  for (let k = 0; k <= samples; k++) {
+    const t = k / samples;
+    out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  }
+  return out;
+}
+
+function sampleBoundary(points, samples = 8) {
+  const out = [];
+  for (let i = 0; i < points.length; i++) {
+    out.push(...sampleSegment(points[i], points[(i + 1) % points.length], samples));
+  }
+  return out;
+}
+
+function circleBoundaryPoints(cx, cy, radius, samples = 72) {
+  const out = [{ x: cx, y: cy }];
+  for (let i = 0; i < samples; i++) {
+    const angle = (2 * Math.PI * i) / samples;
+    out.push({ x: cx + radius * Math.cos(angle), y: cy + radius * Math.sin(angle) });
+  }
+  return out;
+}
+
+function shapeBoundaryBoardPoints(shape, placement) {
+  if (!isObject(shape)) return null;
+  if (shape.shape === 'circle') {
+    const diameter = measureValue(shape.diameter);
+    if (diameter === null || diameter <= 0) return null;
+    const cx = shapeOffset(shape, 'x');
+    const cy = shapeOffset(shape, 'y');
+    if (cx === null || cy === null) return null;
+    const center = localToBoard({ x: cx, y: cy }, placement);
+    if (!center) return null;
+    return circleBoundaryPoints(center.x, center.y, diameter / 2);
+  }
+  if (shape.shape === 'rect') {
+    const width = measureValue(shape.width);
+    const length = measureValue(shape.length);
+    if (width === null || length === null || width <= 0 || length <= 0) return null;
+    const cx = shapeOffset(shape, 'x');
+    const cy = shapeOffset(shape, 'y');
+    if (cx === null || cy === null) return null;
+    const corners = [
+      { x: cx - width / 2, y: cy - length / 2 },
+      { x: cx + width / 2, y: cy - length / 2 },
+      { x: cx + width / 2, y: cy + length / 2 },
+      { x: cx - width / 2, y: cy + length / 2 },
+    ].map((p) => localToBoard(p, placement));
+    if (corners.some((p) => !p)) return null;
+    return sampleBoundary(corners);
+  }
+  if (shape.shape === 'polygon') {
+    if (!Array.isArray(shape.points) || shape.points.length < 3) return null;
+    const points = shape.points.map((p) => localToBoard(p, placement));
+    if (points.some((p) => !p)) return null;
+    return sampleBoundary(points);
+  }
+  return null;
+}
+
+function validateMountingInBoard(project, part, boardInfo, errors) {
+  if (!isObject(part) || !isObject(part.placement)) return;
+  if (!boardInfo || !boardInfo.outline) return;
+  const resolved = resolvePart(project, part);
+  if (!resolved || !isObject(resolved.mounting)) return;
+  const mounting = resolved.mounting;
+  const partId = typeof part.id === 'string' && part.id ? part.id : 'part';
+  if (Array.isArray(mounting.holes)) {
+    mounting.holes.forEach((hole, i) => {
+      if (!isObject(hole)) return;
+      const x = measureValue(hole.x);
+      const y = measureValue(hole.y);
+      const diameter = measureValue(hole.diameter);
+      if (x === null || y === null || diameter === null || diameter <= 0) return;
+      const center = localToBoard({ x, y }, part.placement);
+      if (!center) return;
+      const points = circleBoundaryPoints(center.x, center.y, diameter / 2);
+      if (points.some((p) => !pointInBoard(boardInfo, p.x, p.y))) {
+        const holeId = typeof hole.id === 'string' && hole.id ? hole.id : `hole ${i + 1}`;
+        errors.push(`${partId}: hole "${holeId}" is outside the board outline`);
+      }
+    });
+  }
+  if (Array.isArray(mounting.cutouts)) {
+    mounting.cutouts.forEach((cutout, i) => {
+      if (!isObject(cutout) || !isObject(cutout.shape)) return;
+      const points = shapeBoundaryBoardPoints(cutout.shape, part.placement);
+      if (!points) return;
+      if (points.some((p) => !pointInBoard(boardInfo, p.x, p.y))) {
+        const cutoutId = typeof cutout.id === 'string' && cutout.id ? cutout.id : `cutout ${i + 1}`;
+        errors.push(`${partId}: cutout "${cutoutId}" is outside the board outline`);
+      }
+    });
+  }
+}
+
+function validateBlindDepths(project, boardInfo, errors) {
+  const thickness = boardInfo && boardInfo.thickness;
+  if (thickness === null || !isNum(thickness) || thickness <= 0) return;
+  const checkMounting = (mounting, base) => {
+    if (!isObject(mounting)) return;
+    if (Array.isArray(mounting.holes)) {
+      mounting.holes.forEach((hole, i) => {
+        if (!isObject(hole) || hole.kind !== 'blind') return;
+        const depth = measureValue(hole.depth);
+        if (depth !== null && depth >= thickness) {
+          errors.push(`${base}.holes[${i}].depth: must be less than board thickness`);
+        }
+      });
+    }
+    if (Array.isArray(mounting.cutouts)) {
+      mounting.cutouts.forEach((cutout, i) => {
+        if (!isObject(cutout)) return;
+        const depth = measureValue(cutout.depth);
+        if (depth !== null && depth >= thickness) {
+          errors.push(`${base}.cutouts[${i}].depth: must be less than board thickness`);
+        }
+      });
+    }
+  };
+  const profiles = isObject(project.catalog) && isObject(project.catalog.profiles) ? project.catalog.profiles : {};
+  for (const [pid, profile] of Object.entries(profiles)) {
+    if (isObject(profile)) checkMounting(profile.mounting, `catalog.profiles.${pid}.mounting`);
+  }
+  const parts = Array.isArray(project.parts) ? project.parts : [];
+  parts.forEach((part, i) => {
+    if (isObject(part) && isObject(part.overrides)) {
+      const id = typeof part.id === 'string' && part.id ? part.id : `part ${i + 1}`;
+      checkMounting(part.overrides.mounting, `parts.${id}.overrides.mounting`);
+    }
+  });
+}
+
+function validateParts(project, profiles, boardInfo, errors, warnings) {
+  const extents = boardInfo ? boardInfo.extents : null;
   const parts = Array.isArray(project.parts) ? project.parts : [];
   if (!Array.isArray(project.parts)) errors.push('parts: must be a list');
   const partIds = new Set();
@@ -447,16 +641,16 @@ function validateParts(project, profiles, extents, errors, warnings) {
 
     if (typeof part.type !== 'string' || !part.type.trim()) errors.push(`${id}: type must be a non-empty string`);
     const profileId = typeof part.profile === 'string' ? part.profile : null;
-    const profile = profileId && profiles && isObject(profiles[profileId]) ? profiles[profileId] : null;
+    const profile = profileId && profiles && has(profiles, profileId) && isObject(profiles[profileId]) ? profiles[profileId] : null;
     if (!profileId) errors.push(`${id}: profile must be a string`);
     else if (!profile) errors.push(`${id}: unknown profile "${profileId}"`);
     else if (typeof part.type === 'string' && typeof profile.type === 'string' && profile.type !== part.type) {
       errors.push(`${id}: type "${part.type}" does not match profile "${profileId}" type "${profile.type}"`);
     }
 
-    if (!has(part, 'placement')) {
+    if (!has(part, 'placement') || part.placement === null) {
       if (part.type !== 'button') errors.push(`${id}: placement is required`);
-    } else if (part.placement === null || !isObject(part.placement)) {
+    } else if (!isObject(part.placement)) {
       errors.push(`${id}: placement must be an object`);
     } else {
       for (const k of ['x', 'y', 'rotation']) {
@@ -469,17 +663,24 @@ function validateParts(project, profiles, extents, errors, warnings) {
       if (has(part.placement, 'mirror') && typeof part.placement.mirror !== 'boolean') {
         errors.push(`${id}: placement.mirror must be a boolean`);
       }
-      if (extents) {
+      const px = measureValue(part.placement.x);
+      const py = measureValue(part.placement.y);
+      const rotation = measureValue(part.placement.rotation);
+      if (extents && px !== null && py !== null && rotation !== null) {
         let off = false;
-        const px = measureValue(part.placement.x);
-        const py = measureValue(part.placement.y);
-        if (px !== null && py !== null && (px < 0 || px > extents.width || py < 0 || py > extents.length)) off = true;
+        if (px < 0 || px > extents.width || py < 0 || py > extents.length) off = true;
         const bounds = partFootprintBounds(project, part);
         if (bounds && (bounds.minX < -1e-9 || bounds.maxX > extents.width + 1e-9
           || bounds.minY < -1e-9 || bounds.maxY > extents.length + 1e-9)) off = true;
         if (off) errors.push(`${id}: off the playfield`);
       }
+      if (part.type === 'flipper' && ['left', 'right'].includes(part.side)) {
+        const mirrored = part.placement.mirror === true;
+        if (part.side === 'left' && mirrored) warnings.push(`${id}: left flipper should not be mirrored`);
+        if (part.side === 'right' && !mirrored) warnings.push(`${id}: right flipper should be mirrored`);
+      }
     }
+    validateMountingInBoard(project, part, boardInfo, errors);
 
     if (has(part, 'overrides')) {
       if (part.overrides === null || !isObject(part.overrides)) {
@@ -525,11 +726,8 @@ function validateParts(project, profiles, extents, errors, warnings) {
       const hasSwitch = has(part, 'switch') || Array.isArray(part.switches);
       const hasCoil = ['coil', 'mainCoil', 'holdCoil'].some((k) => has(part, k));
       const hasLight = has(part, 'light');
-      if (caps.switch === true && !hasSwitch) errors.push(`${id}: profile capabilities require a switch channel`);
       if (caps.switch === false && hasSwitch) errors.push(`${id}: switch channel is not allowed by profile capabilities`);
-      if (caps.coil === true && !hasCoil) errors.push(`${id}: profile capabilities require a coil channel`);
       if (caps.coil === false && hasCoil) errors.push(`${id}: coil channel is not allowed by profile capabilities`);
-      if (caps.light === true && !hasLight) errors.push(`${id}: profile capabilities require a light channel`);
       if (caps.light === false && hasLight) errors.push(`${id}: light channel is not allowed by profile capabilities`);
     }
   });
@@ -643,7 +841,7 @@ export function validateV2(project) {
     if (project.units !== 'in') errors.push('units: must be "in"');
     if (typeof project.name !== 'string' || !project.name.trim()) errors.push('name: must be a non-empty string');
 
-    const extents = validateBoard(project.board, errors);
+    const boardInfo = validateBoard(project.board, errors);
 
     if (isObject(project.game)) {
       for (const k of ['ballsPerGame', 'ballsInstalled']) {
@@ -663,7 +861,8 @@ export function validateV2(project) {
       for (const [pid, profile] of Object.entries(profiles)) checkProfile(pid, profile, errors);
     }
 
-    const { parts, names } = validateParts(project, profiles, extents, errors, warnings);
+    const { parts, names } = validateParts(project, profiles, boardInfo, errors, warnings);
+    validateBlindDepths(project, boardInfo, errors);
     validateRules(project, parts, errors);
     validateInitialState(project, parts, names, errors, warnings);
     validateGeometryWarnings(project, parts, errors, warnings);

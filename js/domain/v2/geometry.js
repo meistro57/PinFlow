@@ -22,9 +22,19 @@ export function resolvePart(project, part) {
   if (!project || typeof project !== 'object' || !part || typeof part !== 'object') return null;
   const profiles = project.catalog && project.catalog.profiles;
   if (!profiles || typeof profiles !== 'object') return null;
+  if (typeof part.profile !== 'string' || !Object.prototype.hasOwnProperty.call(profiles, part.profile)) return null;
   const profile = profiles[part.profile];
   if (!profile) return null;
   return resolveProfile(profile, part.overrides);
+}
+
+function placementTransform(placement) {
+  if (!placement || typeof placement !== 'object') return null;
+  const x = measureValue(placement.x);
+  const y = measureValue(placement.y);
+  const rotation = measureValue(placement.rotation);
+  if (x === null || y === null || rotation === null) return null;
+  return { x, y, rotation: rotation * Math.PI / 180, mirror: placement.mirror === true };
 }
 
 export function localToBoard(point, placement = {}) {
@@ -32,14 +42,13 @@ export function localToBoard(point, placement = {}) {
   const x = measureValue(point.x);
   const y = measureValue(point.y);
   if (x === null || y === null) return null;
-  const px = measureValue(placement.x) ?? 0;
-  const py = measureValue(placement.y) ?? 0;
-  const rotation = (measureValue(placement.rotation) ?? 0) * Math.PI / 180;
-  const lx = placement.mirror === true ? -x : x;
+  const transform = placementTransform(placement);
+  if (!transform) return null;
+  const lx = transform.mirror ? -x : x;
   const ly = y;
-  const cos = Math.cos(rotation);
-  const sin = Math.sin(rotation);
-  return { x: px + lx * cos - ly * sin, y: py + lx * sin + ly * cos };
+  const cos = Math.cos(transform.rotation);
+  const sin = Math.sin(transform.rotation);
+  return { x: transform.x + lx * cos - ly * sin, y: transform.y + lx * sin + ly * cos };
 }
 
 export function boardToLocal(point, placement = {}) {
@@ -47,16 +56,15 @@ export function boardToLocal(point, placement = {}) {
   const bx = measureValue(point.x);
   const by = measureValue(point.y);
   if (bx === null || by === null) return null;
-  const px = measureValue(placement.x) ?? 0;
-  const py = measureValue(placement.y) ?? 0;
-  const rotation = (measureValue(placement.rotation) ?? 0) * Math.PI / 180;
-  const cos = Math.cos(rotation);
-  const sin = Math.sin(rotation);
-  const dx = bx - px;
-  const dy = by - py;
+  const transform = placementTransform(placement);
+  if (!transform) return null;
+  const cos = Math.cos(transform.rotation);
+  const sin = Math.sin(transform.rotation);
+  const dx = bx - transform.x;
+  const dy = by - transform.y;
   const rx = dx * cos + dy * sin;
   const ry = -dx * sin + dy * cos;
-  return { x: placement.mirror === true ? -rx : rx, y: ry };
+  return { x: transform.mirror ? -rx : rx, y: ry };
 }
 
 export function signedArea(points) {

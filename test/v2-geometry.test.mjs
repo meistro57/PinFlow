@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { flipperTip } from '../js/domain/machine.js';
 import {
-  boardToBottom, bottomToBoard, boardToRotatedBottom, rotatedBottomToBoard,
+  boardToBottom, boardToLocal, bottomToBoard, boardToRotatedBottom, rotatedBottomToBoard,
   localToBoard, localToBoardPoints, resolvePart, resolveProfile, restoreWinding, signedArea, sweepTip,
 } from '../js/domain/v2/geometry.js';
 
@@ -74,4 +74,32 @@ test('winding is restored to counter-clockwise after mirroring', () => {
   assert.ok(signedArea(mirrored) > 0, 'mirrored polygon must be restored to CCW');
   assert.ok(Math.abs(Math.abs(signedArea(mirrored)) - Math.abs(signedArea(polygon))) < 1e-9);
   assert.ok(signedArea(restoreWinding([...polygon].reverse())) > 0);
+});
+
+test('localToBoard, boardToLocal and sweepTip return null when placement is incomplete', () => {
+  const v2 = readJson('docs/examples/tiny-table-v2.json');
+  const part = v2.parts.find((p) => p.id === 'left');
+  const resolved = resolvePart(v2, part);
+  const basePlacement = part.placement;
+  const changes = [
+    (pl) => { delete pl.x; },
+    (pl) => { pl.x = null; },
+    (pl) => { delete pl.y; },
+    (pl) => { pl.y = null; },
+    (pl) => { delete pl.rotation; },
+    (pl) => { pl.rotation = null; },
+  ];
+  for (const change of changes) {
+    const pl = JSON.parse(JSON.stringify(basePlacement));
+    change(pl);
+    assert.equal(localToBoard({ x: 1, y: 2 }, pl), null);
+    assert.equal(boardToLocal({ x: 1, y: 2 }, pl), null);
+    assert.equal(sweepTip(resolved.movingEnvelope, pl), null);
+  }
+  assert.equal(localToBoard({ x: 1, y: 2 }, undefined), null);
+});
+
+test('resolvePart ignores inherited profile names like __proto__', () => {
+  const project = { catalog: { profiles: {} }, parts: [] };
+  assert.equal(resolvePart(project, { profile: '__proto__' }), null);
 });

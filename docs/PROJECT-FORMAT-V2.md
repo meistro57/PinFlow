@@ -64,7 +64,7 @@ The `board` object:
 - `outline` is either `{ "kind": "rect", "width": Measure, "length": Measure }` or `{ "kind": "polygon", "points": [ { "x": Measure, "y": Measure }, ... ] }`. A polygon is closed implicitly, lists vertices counter-clockwise when viewed from the top, does not repeat the first point at the end, and must not self-intersect.
 - **The outline's bounding box must start at `(0, 0)`**: minimum x is 0 and minimum y is 0. The rectangle shorthand occupies `[0, width] × [0, length]` from the datum; a polygon's vertices must also have `min(x) = 0` and `min(y) = 0`.
 - `W` is the overall x-extent of the board outline; `L` is the overall y-extent (`width`/`length` for a rectangle).
-- `thickness` is a Measure or `null` when unknown. It measures from the top face to the underside. For fabrication, thickness must be `datasheet` or `measured` (see the provenance table); `design`, `placeholder`, and `null` are not valid fabrication thickness values.
+- `thickness` is a Measure or `null` when unknown. It measures from the top face to the underside. A known thickness must be positive and at most 2 inches. For fabrication, thickness must be `datasheet` or `measured` (see the provenance table); `design`, `placeholder`, and `null` are not valid fabrication thickness values.
 
 ### Top and bottom views
 
@@ -134,7 +134,7 @@ Every dimensional or geometric numeric value is a **Measure** object, never a ba
 - `tolerance` — optional ± value in the same unit.
 - `note` — optional context.
 
-**Nulls mean unknown.** A whole geometry block (`footprint`, `mounting`, `clearance`, `movingEnvelope`) may be `null` when unknown. Inside a partially known block, an unknown member may also be `null`; any block containing a `null` member is incomplete and behaves like an unknown block. Null is not a source.
+**Nulls mean unknown.** A whole geometry block (`footprint`, `mounting`, `clearance`, `movingEnvelope`) may be `null` when unknown. Inside a partially known block, an unknown member may also be `null`; any block containing a `null` member is incomplete and behaves like an unknown block. Null is not a source. Unknown is never treated as 0: `placement.x`, `placement.y` and `placement.rotation` must all be known for a transform, and a missing or null one yields an unknown transform (geometry helpers return `null`, and validation skips off-playfield/containment checks rather than assuming 0).
 
 **An empty list means confirmed none.** `holes: []`, `cutouts: []`, or `clearance.shapes: []` means the designer confirmed there are no such features; it is not the same as `null` (unknown).
 
@@ -154,7 +154,7 @@ Bare numbers or unknown sources in geometry fields are validation errors; they m
 
 ### Fabrication gate
 
-**Nothing marked `placeholder` may ever reach DXF or NC output** (including drilling/cutout schedules, toolpaths, or any fabrication export). Before producing any fabrication artifact, the exporter must inspect every Measure and block that contributes to the output:
+**Nothing marked `placeholder` may ever reach DXF or NC output** (including drilling/cutout schedules, toolpaths, or any fabrication export). The fabrication check runs `validateV2()` first and reports every validation error as a blocker, so an invalid project can never be fabrication-ready. Before producing any fabrication artifact, the exporter must inspect every Measure and block that contributes to the output:
 
 - Any `placeholder` Measure blocks the entire operation with a clear error naming each blocking dimension path (for example `board.thickness`, `parts.bumper_1.overrides.footprint.diameter`).
 - `design` is accepted only for board outline, placement, rotation and geometry of `custom` profiles. A `design` Measure in purchased-part geometry or in board thickness blocks fabrication.
@@ -188,7 +188,7 @@ Profile fields:
 - `label` — human-readable name.
 - `make` — required, `"purchased"` or `"custom"`. Purchased profiles may only use `datasheet`/`measured` geometry for fabrication; custom profiles may use `design` geometry as well.
 - `origin` — profile-local origin convention (`"center"`, `"pivot"`, `"mounting_center"`, `"reference"`). Profile-local geometry is measured from this origin.
-- `capabilities` — booleans for which logical channels the profile can provide: `switch`, `coil`, `light`.
+- `capabilities` — booleans for channels the profile can have: `switch`, `coil`, `light`. `true` means the profile may use that channel, not that a part must use it; `false` forbids it. Required channels come only from the part type.
 - `footprint` — static occupied shape on the board face, or `null` when unknown.
 - `mounting` — `{ "holes": [...], "cutouts": [...] }`, or `null` when unknown. Mounting is separate from the footprint.
 - `clearance` — `{ "shapes": [...] }`, or `null` when unknown. Clearance is separate from both footprint and mounting.
@@ -196,20 +196,24 @@ Profile fields:
 
 **Do not merge these four blocks.** Footprint is the static occupied area; mounting holds holes/cutouts/fasteners; clearance holds keep-out/service envelopes; moving envelope holds swept motion. When a block is `null`, clearance checks show "not checked" and fabrication is blocked.
 
+Profile lookups are own-property lookups only; inherited names such as `__proto__` are treated as an unknown profile.
+
 **Profiles have no export-support field.** MPF export support is decided by an app-owned table keyed by part type, not by the project file; see the export section below. A project file can never grant export support.
 
 ### Shape anchors
 
 Every shape declares its anchor explicitly through its geometry:
 
-- **Circle:** anchored at its center, `(x, y)` offset from the profile origin (Measures; default `(0, 0)` when omitted); `diameter` is a Measure.
-- **Rect:** anchored at its center, with its own `(x, y)` offset from the profile origin (Measures; default `(0, 0)` when omitted); `width` runs along local x and `length` along local y. The rectangle is centered on that offset, not on a corner.
+- **Circle:** anchored at its center, `(x, y)` offset from the profile origin (Measures; omitted means `(0, 0)`, an explicit `null` is unknown); `diameter` is a Measure.
+- **Rect:** anchored at its center, with its own `(x, y)` offset from the profile origin (Measures; omitted means `(0, 0)`, an explicit `null` is unknown); `width` runs along local x and `length` along local y. The rectangle is centered on that offset, not on a corner.
 - **Polygon:** vertex coordinates are relative to the profile origin; the profile origin is the anchor (no implicit centering). Vertices are listed counter-clockwise in the profile-local frame, the first point is not repeated, and the polygon must not self-intersect. Stored profile polygons are always CCW; `placement.mirror: true` reflects local x and reverses winding (CCW becomes CW), so exporters must restore CCW winding by reversing vertex order after the mirror transform before any offset calculation or DXF/NC output.
 - **Hole:** center anchor `(x, y)` relative to the profile origin; `diameter` and, for blind holes, `depth` are Measures. A hole has `face`: `"top"` or `"bottom"` (defaults to the part's `placement.face`), identifying the face it is cut from. A hole's `kind` is `"through"`, `"blind"` or `"stud"`:
   - `through` holes have **no `depth`**; they extend through the full board thickness and use `board.thickness` (which therefore must be `datasheet` or `measured` for fabrication). `face` still records the cut/entry face.
   - `blind` holes require a `depth` Measure measured from `face`: from `z = 0` downward for `top`, or from `z = -thickness` upward for `bottom`.
   - `stud` holes/fasteners have no drilling depth.
 - **Cutouts:** use the same shape anchors as footprint shapes (circle/rect/polygon), relative to the profile origin. A cutout has `id`, `shape`, and `face`: `"top"` or `"bottom"` (defaults to `placement.face`). With no `depth`, it is a through cutout using `board.thickness`; with `depth`, it is blind and the depth is measured from `face`.
+
+**Mounting validation:** holes and cutouts are checked in board coordinates for each placed part. Every point of a hole or cutout must lie inside the actual board outline (for a polygon outline, inside the polygon, not only inside its bounding box). A blind hole or cutout depth must be strictly less than a known board thickness. Hole and cutout ids must be unique within one mounting block. Checks whose inputs are unknown (missing placement/rotation, null thickness or null dimensions) are skipped.
 - **Clearance shapes:** use the same shape anchors as footprint shapes, relative to the profile origin; clearance shapes do not have a cut face.
 - **Sweep envelope:** anchored at `pivot` (`pivot.x`, `pivot.y` Measures relative to the profile origin). Angles are degrees counter-clockwise from local `+x`, with `radius` measured from the pivot; the sweep runs from `restAngle` to `raisedAngle`. `sweepDirection` follows the angular order from rest to raised.
 - **Flipper footprint:** the footprint is the **bat at rest, starting at the pivot**. The profile origin is the pivot; the bat's base starts at the pivot and extends along the rest pose (using a polygon at rest, not a centered rect). A static footprint for a flipper starts at the pivot rather than being centered on it.
@@ -247,8 +251,8 @@ A placed part:
 }
 ```
 
-- `placement` is required for any part with board geometry; logical-only parts such as the v1 `button` may omit it (migration preserves absence rather than inventing coordinates).
-- `placement.x`, `placement.y` are positions of the profile origin in the board frame (Measures).
+- `placement` is required for any part with board geometry; logical-only parts such as the v1 `button` may omit it or set it to `null` (migration preserves absence rather than inventing coordinates). A part with no placement is not on the board.
+- `placement.x`, `placement.y` are positions of the profile origin in the board frame (Measures). `placement.x`, `placement.y` and `placement.rotation` must all be known to place geometry; a missing or null value makes the transform unknown (never 0) and validation skips off-playfield/containment checks for that part.
 - `placement.rotation` is a Measure in degrees, counter-clockwise when viewed from the top (+z), about the profile origin. `0` aligns profile `+x/+y` with board `+x/+y`. Rotation keeps its source (`design`, `placeholder`, `datasheet`, or `measured`).
 - `placement.face` is `"top"` (default) or `"bottom"`. Bottom-face geometry still uses board `x/y` and negative `z`; display mirroring happens only in the view transform.
 - `placement.mirror` is a boolean (default `false`). When `true`, **reflect local x before rotation**, then rotate and translate:
@@ -258,9 +262,10 @@ A placed part:
 [ y_b ] = [ sin(r)   cos(r) ] [ 0  1 ] [ y_l ] + [ placement.y ]
 ```
 
-  where `s = -1` when `mirror` is true and `s = +1` otherwise. The reflection applies to **all four blocks** — footprint, mounting, clearance and moving envelope — including the sweep envelope. For a sweep, the pivot's local x is negated, every swept point is reflected in local x before rotation, and the sweep direction reverses (angles map as `θ → 180° - θ` mod 360). Mirror reflection also reverses polygon winding (CCW becomes CW); exporters must restore CCW winding after applying the transform before writing DXF/NC or computing offsets. `placement.mirror` is saved in the project as part of the placement.
+  where `s = -1` when `mirror` is true and `s = +1` otherwise. The reflection applies to **all four blocks** — footprint, mounting, clearance and moving envelope — including the sweep envelope. For a sweep, the pivot's local x is negated, every swept point is reflected in local x before rotation, and the sweep direction reverses (angles map as `θ → 180° - θ` mod 360). Mirror reflection also reverses polygon winding (CCW becomes CW); exporters must restore CCW winding after applying the transform before writing DXF/NC or computing offsets. `placement.mirror` is saved in the project as part of the placement. Validation warns when a left flipper is mirrored or a right flipper is not.
 - `overrides` is optional. Each named block (`footprint`, `mounting`, `clearance`, `movingEnvelope`) replaces the profile's whole block for that instance; blocks are not deep-merged. Unspecified blocks inherit from the profile. This keeps shared profiles immutable and makes per-part deviations explicit.
-- Wiring fields (`switch`, `coil`, `light`, `mainCoil`, `holdCoil`, `pulseMs`, trough `switches`, button `tag`, flipper `side`) remain part-level values with the same constraints as v1; channel numbers must match the profile's capabilities.
+- A part with no `placement` is not on the board: its profile/override geometry does not block fabrication (logical-only parts such as v1 buttons use this).
+- Wiring fields (`switch`, `coil`, `light`, `mainCoil`, `holdCoil`, `pulseMs`, trough `switches`, button `tag`, flipper `side`) remain part-level values with the same constraints as v1. Required channels come only from the part type; profile capabilities may forbid a channel when `false`, but a `true` capability does not require the part to use that channel.
 
 Derived switch ids:
 
@@ -336,6 +341,7 @@ Migration is deterministic, one-way, and accepts only a valid v1 project (`valid
      | trough | rect width from v1 `drainWidth` (placeholder), length `null` | `null` | `null` | `null` |
      | button | `null` | `null` | `null` | `null` |
 
+   - Legacy profile capabilities start from the type defaults and are widened to `true` for every channel actually used by the migrated v1 parts of that type (for example a button with a light or a plunger with a coil). Migrated profiles remain `make: "purchased"` until confirmed.
    - If multiple v1 parts of one type differ, copy the differing blocks into those parts' `overrides` with the same placeholder/null discipline instead of changing the legacy profile.
 4. **Placement and mirror**
    - If the v1 part has `x`/`y`, create `placement` with `x` and `y` as `placeholder` Measures preserving the exact values, `rotation` as a `placeholder` Measure at `0`, `face: "top"`, and `mirror: false`.

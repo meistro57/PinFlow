@@ -115,3 +115,109 @@ bad('duplicate rule for one bumper', (p) => {
 bad('invalid game ball count', (p) => { p.game.ballsPerGame = 0; }, /game.ballsPerGame/);
 bad('off-playfield placement', (p) => { p.parts.find((x) => x.id === 'bumper_1').placement.x.value = 30; }, /off the playfield/);
 bad('missing pulseMs', (m) => { delete m.parts.find((x) => x.id === 'bumper_1').pulseMs; }, /missing pulseMs/);
+
+bad('board thickness over 2 inches', (p) => {
+  p.board.thickness = M(2.1, 'measured');
+}, /board\.thickness: must be at most 2 inches/);
+
+bad('hole outside the board outline', (p) => {
+  p.catalog.profiles.bumper_standard_3in.mounting.holes[0].x.value = 100;
+}, /hole "mount_l" is outside the board outline/);
+
+bad('cutout outside the board outline', (p) => {
+  p.catalog.profiles.slingshot_standard.mounting.cutouts[0].shape.diameter.value = 100;
+}, /cutout "arm_slot" is outside the board outline/);
+
+bad('hole outside polygon outline despite being inside its bounding box', (p) => {
+  p.board.outline = {
+    kind: 'polygon',
+    points: [
+      { x: M(0), y: M(0) }, { x: M(120), y: M(0) }, { x: M(0), y: M(120) },
+    ],
+  };
+  const hole = p.catalog.profiles.bumper_standard_3in.mounting.holes[0];
+  hole.x.value = 90.75;
+  hole.y.value = 70;
+}, /hole "mount_l" is outside the board outline/);
+
+bad('duplicate hole id in one mounting block', (p) => {
+  const holes = p.catalog.profiles.slingshot_standard.mounting.holes;
+  holes[1].id = holes[0].id;
+}, /duplicate hole or cutout id "mount_left"/);
+
+bad('duplicate cutout id in one mounting block', (p) => {
+  const cutouts = p.catalog.profiles.slingshot_standard.mounting.cutouts;
+  cutouts.push(clone(cutouts[0]));
+}, /duplicate hole or cutout id "arm_slot"/);
+
+bad('blind hole depth equal to board thickness', (p) => {
+  p.board.thickness = M(0.5, 'measured');
+  const hole = p.catalog.profiles.slingshot_standard.mounting.holes[0];
+  hole.kind = 'blind';
+  hole.depth = M(0.5, 'design');
+}, /holes\[0\]\.depth: must be less than board thickness/);
+
+bad('blind cutout depth greater than board thickness', (p) => {
+  p.board.thickness = M(0.5, 'measured');
+  p.catalog.profiles.slingshot_standard.mounting.cutouts[0].depth = M(0.6, 'design');
+}, /cutouts\[0\]\.depth: must be less than board thickness/);
+
+bad('unknown profile name __proto__', (p) => {
+  p.parts.find((x) => x.id === 'bumper_1').profile = '__proto__';
+}, /unknown profile "__proto__"/);
+
+test('unknown inputs skip hole, cutout, board-edge and depth checks', () => {
+  const project = base();
+  project.board.thickness = null;
+  const hole = project.catalog.profiles.slingshot_standard.mounting.holes[0];
+  hole.kind = 'blind';
+  hole.depth = M(0.5, 'design');
+  hole.x = null;
+  project.parts.find((x) => x.id === 'bumper_1').placement.rotation = null;
+  const result = validateV2(project);
+  assert.ok(!result.errors.some((e) => /less than board thickness/.test(e)), JSON.stringify(result.errors));
+  assert.ok(!result.errors.some((e) => /outside the board outline/.test(e)), JSON.stringify(result.errors));
+  assert.ok(!result.errors.some((e) => /off the playfield/.test(e)), JSON.stringify(result.errors));
+});
+
+test('null or missing placement values do not report off the playfield', () => {
+  for (const change of [
+    (pl) => { pl.x = null; },
+    (pl) => { pl.y = null; },
+    (pl) => { pl.rotation = null; },
+    (pl) => { delete pl.x; },
+    (pl) => { delete pl.rotation; },
+  ]) {
+    const project = base();
+    change(project.parts.find((x) => x.id === 'bumper_1').placement);
+    const result = validateV2(project);
+    assert.ok(!result.errors.some((e) => /off the playfield/.test(e)), JSON.stringify(result.errors));
+  }
+});
+
+test('explicit null shape offset is unknown, omitted offset defaults to zero', () => {
+  const project = tiny();
+  const bumper = project.parts.find((x) => x.id === 'bumper_1');
+  bumper.placement.x.value = 0.5;
+  project.catalog.profiles.legacy_bumper_v1.footprint.x = null;
+  const result = validateV2(project);
+  assert.deepEqual(result.errors, []);
+});
+
+test('capabilities mean can-have: true does not require a channel', () => {
+  const project = base();
+  project.catalog.profiles.start_button_standard.capabilities.light = true;
+  project.catalog.profiles.plunger_standard.capabilities.coil = true;
+  const result = validateV2(project);
+  assert.deepEqual(result.errors, []);
+});
+
+test('warns when left flipper is mirrored or right flipper is not', () => {
+  const leftMirror = base();
+  leftMirror.parts.find((x) => x.id === 'left').placement.mirror = true;
+  assert.ok(validateV2(leftMirror).warnings.some((w) => /left flipper should not be mirrored/.test(w)));
+
+  const rightPlain = base();
+  rightPlain.parts.find((x) => x.id === 'right').placement.mirror = false;
+  assert.ok(validateV2(rightPlain).warnings.some((w) => /right flipper should be mirrored/.test(w)));
+});

@@ -1,5 +1,7 @@
 // Pure v2 fabrication gate. Returns every blocking path and why; produces no output.
 
+import { validateV2 } from './validate.js';
+
 const BLOCKS = ['footprint', 'mounting', 'clearance', 'movingEnvelope'];
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -16,8 +18,12 @@ function collector() {
   const seen = new Set();
   return {
     add(path, reason) {
-      if (seen.has(path)) return;
-      seen.add(path);
+      const key = `${path}\u0000${reason}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      blockers.push({ path, reason });
+    },
+    addValidation(path, reason) {
       blockers.push({ path, reason });
     },
     result: blockers,
@@ -271,8 +277,9 @@ function checkPart(project, part, i, blockers) {
   }
   const id = typeof part.id === 'string' && part.id ? part.id : fallback;
   const partPath = `parts.${id}`;
+  if (!isObject(part.placement)) return;
   const profiles = isObject(project.catalog) && isObject(project.catalog.profiles) ? project.catalog.profiles : {};
-  const profile = typeof part.profile === 'string' ? profiles[part.profile] : undefined;
+  const profile = typeof part.profile === 'string' && has(profiles, part.profile) ? profiles[part.profile] : undefined;
   if (!isObject(profile)) {
     blockers.add(`${partPath}.profile`, 'profile is missing or unknown');
   }
@@ -292,14 +299,6 @@ function checkPart(project, part, i, blockers) {
       blockers.add(path, 'unknown geometry block');
     }
   }
-  if (!has(part, 'placement') || part.placement === null) {
-    if (part.type !== 'button') blockers.add(`${partPath}.placement`, 'placement is missing');
-    return;
-  }
-  if (!isObject(part.placement)) {
-    blockers.add(`${partPath}.placement`, 'invalid placement');
-    return;
-  }
   const placeCtx = { allowDesign: true };
   for (const k of ['x', 'y', 'rotation']) {
     if (!has(part.placement, k)) blockers.add(`${partPath}.placement.${k}`, 'missing placement dimension');
@@ -310,10 +309,12 @@ function checkPart(project, part, i, blockers) {
 export function fabricationBlockers(project) {
   const blockers = collector();
   try {
-    if (!isObject(project)) {
-      blockers.add('project', 'invalid project');
-      return blockers.result;
+    const validation = validateV2(project);
+    for (const error of validation.errors) {
+      const idx = error.indexOf(': ');
+      blockers.addValidation(idx > 0 ? error.slice(0, idx) : 'validate', error);
     }
+    if (!isObject(project)) return blockers.result;
     checkBoard(project.board, blockers);
     if (!Array.isArray(project.parts)) {
       blockers.add('parts', 'parts list is missing or invalid');

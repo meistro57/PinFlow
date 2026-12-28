@@ -64,13 +64,23 @@ const ORIGINS = {
   button: 'center',
 };
 
-function legacyProfile(type, sample) {
+function capabilitiesFor(type, parts) {
+  const caps = { ...CAPABILITIES[type] };
+  for (const part of parts) {
+    if (Object.prototype.hasOwnProperty.call(part, 'switch') || Array.isArray(part.switches)) caps.switch = true;
+    if (['coil', 'mainCoil', 'holdCoil'].some((k) => Object.prototype.hasOwnProperty.call(part, k))) caps.coil = true;
+    if (Object.prototype.hasOwnProperty.call(part, 'light')) caps.light = true;
+  }
+  return caps;
+}
+
+function legacyProfile(type, sample, partsOfType) {
   const base = {
     type,
     label: LABELS[type],
     make: 'purchased',
     origin: ORIGINS[type],
-    capabilities: { ...CAPABILITIES[type] },
+    capabilities: capabilitiesFor(type, partsOfType),
   };
   if (type === 'bumper') {
     return {
@@ -163,12 +173,15 @@ export function migrateV1(project) {
   board.thickness = null;
 
   const samples = {};
+  const byType = {};
   for (const part of project.parts) {
     if (!samples[part.type]) samples[part.type] = part;
+    if (!byType[part.type]) byType[part.type] = [];
+    byType[part.type].push(part);
   }
   const profiles = {};
   for (const type of LEGACY_TYPES) {
-    if (samples[type]) profiles[`legacy_${type}_v1`] = legacyProfile(type, samples[type]);
+    if (samples[type]) profiles[`legacy_${type}_v1`] = legacyProfile(type, samples[type], byType[type]);
   }
 
   const parts = project.parts.map((part) => migratePart(part, samples[part.type]));
