@@ -11,12 +11,12 @@
       "width": {
         "value": 20.25,
         "source": "design",
-        "note": "board outline chosen by Mark"
+        "note": "board outline chosen by the designer"
       },
       "length": {
         "value": 42,
         "source": "design",
-        "note": "board outline chosen by Mark"
+        "note": "board outline chosen by the designer"
       }
     },
     "thickness": null
@@ -32,9 +32,6 @@
         "label": "Standard 3 in bumper",
         "make": "purchased",
         "origin": "center",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": true,
@@ -67,7 +64,8 @@
                 "source": "placeholder",
                 "note": "purchased part mounting placeholder"
               },
-              "kind": "through"
+              "kind": "through",
+              "face": "top"
             },
             {
               "id": "mount_r",
@@ -86,7 +84,8 @@
                 "source": "placeholder",
                 "note": "purchased part mounting placeholder"
               },
-              "kind": "through"
+              "kind": "through",
+              "face": "top"
             }
           ],
           "cutouts": []
@@ -116,9 +115,6 @@
         "label": "Standard 3 in flipper",
         "make": "purchased",
         "origin": "pivot",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": true,
@@ -196,42 +192,13 @@
                 "source": "placeholder",
                 "note": "purchased part pivot mounting placeholder"
               },
-              "kind": "through"
+              "kind": "through",
+              "face": "top"
             }
           ],
           "cutouts": []
         },
-        "clearance": {
-          "shapes": [
-            {
-              "id": "bat_clearance",
-              "shape": {
-                "shape": "rect",
-                "width": {
-                  "value": 3,
-                  "source": "placeholder",
-                  "note": "purchased part clearance placeholder"
-                },
-                "length": {
-                  "value": 1,
-                  "source": "placeholder",
-                  "note": "purchased part clearance placeholder"
-                },
-                "x": {
-                  "value": 0.75,
-                  "source": "placeholder",
-                  "note": "purchased part clearance placeholder"
-                },
-                "y": {
-                  "value": -0.4,
-                  "source": "placeholder",
-                  "note": "purchased part clearance placeholder"
-                }
-              },
-              "reason": "placeholder bat clearance"
-            }
-          ]
-        },
+        "clearance": null,
         "movingEnvelope": {
           "kind": "sweep",
           "pivot": {
@@ -268,9 +235,6 @@
         "label": "Standard plunger",
         "make": "purchased",
         "origin": "reference",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": false,
@@ -318,9 +282,6 @@
         "label": "3-ball trough",
         "make": "purchased",
         "origin": "reference",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": true,
@@ -348,9 +309,6 @@
         "label": "Start button",
         "make": "purchased",
         "origin": "center",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": false,
@@ -364,7 +322,10 @@
             "note": "purchased part footprint placeholder"
           }
         },
-        "mounting": null,
+        "mounting": {
+          "holes": [],
+          "cutouts": []
+        },
         "clearance": null,
         "movingEnvelope": {
           "kind": "none"
@@ -375,9 +336,6 @@
         "label": "Standard slingshot",
         "make": "custom",
         "origin": "mounting_center",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": true,
@@ -390,36 +348,36 @@
               "x": {
                 "value": -1.5,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
               "y": {
                 "value": -1,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
+              }
+            },
+            {
+              "x": {
+                "value": 1.5,
+                "source": "design",
+                "note": "custom dimension chosen by the designer"
+              },
+              "y": {
+                "value": -1,
+                "source": "design",
+                "note": "custom dimension chosen by the designer"
               }
             },
             {
               "x": {
                 "value": 0,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
               "y": {
                 "value": 1.5,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
-              }
-            },
-            {
-              "x": {
-                "value": 1.5,
-                "source": "design",
-                "note": "custom dimension chosen by Mark"
-              },
-              "y": {
-                "value": -1,
-                "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               }
             }
           ]
@@ -431,41 +389,56 @@
               "x": {
                 "value": -1.1,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
               "y": {
                 "value": -0.6,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
               "diameter": {
                 "value": 0.15,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
-              "kind": "through"
+              "kind": "through",
+              "face": "bottom"
             },
             {
               "id": "mount_right",
               "x": {
                 "value": 1.1,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
               "y": {
                 "value": -0.6,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
               "diameter": {
                 "value": 0.15,
                 "source": "design",
-                "note": "custom dimension chosen by Mark"
+                "note": "custom dimension chosen by the designer"
               },
-              "kind": "through"
+              "kind": "through",
+              "face": "bottom"
             }
           ],
-          "cutouts": []
+          "cutouts": [
+            {
+              "id": "arm_slot",
+              "shape": {
+                "shape": "circle",
+                "diameter": {
+                  "value": 0.4,
+                  "source": "design",
+                  "note": "custom cutout chosen by the designer"
+                }
+              },
+              "face": "top"
+            }
+          ]
         },
         "clearance": {
           "shapes": [
@@ -476,7 +449,7 @@
                 "diameter": {
                   "value": 4,
                   "source": "design",
-                  "note": "custom dimension chosen by Mark"
+                  "note": "custom dimension chosen by the designer"
                 }
               },
               "reason": "placeholder rubber/mechanism clearance"
@@ -490,9 +463,6 @@
         "label": "Standard standup target",
         "make": "purchased",
         "origin": "reference",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": false,
@@ -530,7 +500,8 @@
                 "source": "placeholder",
                 "note": "purchased part mounting placeholder"
               },
-              "kind": "through"
+              "kind": "through",
+              "face": "top"
             }
           ],
           "cutouts": []
@@ -565,9 +536,6 @@
         "label": "Standard rollover lane",
         "make": "purchased",
         "origin": "reference",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": false,
@@ -624,17 +592,17 @@
         "x": {
           "value": 5.875,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 8.5,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -653,17 +621,17 @@
         "x": {
           "value": 12.625,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 8.5,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": true
@@ -681,17 +649,17 @@
         "x": {
           "value": 9.25,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 30,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -709,17 +677,17 @@
         "x": {
           "value": 4.5,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 13,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": -20,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -736,17 +704,17 @@
         "x": {
           "value": 15.75,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 13,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 20,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -763,17 +731,17 @@
         "x": {
           "value": 6,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 22,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -788,17 +756,17 @@
         "x": {
           "value": 14.25,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 22,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -813,17 +781,17 @@
         "x": {
           "value": 9.25,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 38,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -839,17 +807,17 @@
         "x": {
           "value": 19.25,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 4,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false
@@ -864,17 +832,17 @@
         "x": {
           "value": 9.25,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "y": {
           "value": 2,
           "source": "design",
-          "note": "placement chosen by Mark"
+          "note": "placement chosen by the designer"
         },
         "rotation": {
           "value": 0,
           "source": "design",
-          "note": "rotation chosen by Mark"
+          "note": "rotation chosen by the designer"
         },
         "face": "top",
         "mirror": false

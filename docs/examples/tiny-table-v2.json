@@ -32,9 +32,6 @@
         "label": "Legacy v1 bumper",
         "make": "purchased",
         "origin": "center",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": true,
@@ -57,9 +54,6 @@
         "label": "Legacy v1 flipper",
         "make": "purchased",
         "origin": "pivot",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": true,
@@ -100,9 +94,6 @@
         "label": "Legacy v1 plunger",
         "make": "purchased",
         "origin": "reference",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": false,
@@ -126,9 +117,6 @@
         "label": "Legacy v1 trough",
         "make": "purchased",
         "origin": "reference",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": true,
@@ -152,9 +140,6 @@
         "label": "Legacy v1 button",
         "make": "purchased",
         "origin": "center",
-        "mpf": {
-          "export": "supported"
-        },
         "capabilities": {
           "switch": true,
           "coil": false,

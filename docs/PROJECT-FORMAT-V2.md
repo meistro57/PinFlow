@@ -97,6 +97,8 @@ So `(u_r, v_r) = (W - u_b, L - v_b) = (x, L - y)` with the same depth `w_r = w_b
 
 The datum remains D for both views. In the mirrored bottom view D projects to `(W, 0)`; in the rotated bottom view D projects to `(0, L)`. Draw the datum marker at its projected location rather than moving the origin. Parts on the underside still store `placement.rotation` in the top-view board frame; the reflection flips handedness visually, so do not negate the stored rotation.
 
+Bottom-face holes and cutouts (with `face: "bottom"`) use the same stored board/profile coordinates and go through the same placement and bottom-view transforms; they must line up with the bottom view. Never pre-mirror their stored coordinates.
+
 ### Ghost layer
 
 Each view draws the opposite face's parts as a dimmed outline **behind** the active face:
@@ -125,7 +127,7 @@ Every dimensional or geometric numeric value is a **Measure** object, never a ba
 - `value` — finite number; inches for lengths, degrees for angles. The unit is inherited from context (`units` for lengths; angles are degrees).
 - `source` — required on every non-null Measure, exactly one of:
   - `"placeholder"` — assumed, drawn from v1 migration, or otherwise unverified.
-  - `"design"` — a dimension Mark chose for the design.
+  - `"design"` — a dimension the designer chose for the design.
   - `"datasheet"` — from a manufacturer drawing/datasheet; **`reference` is required**.
   - `"measured"` — from a physical measurement; **`reference` is required**.
 - `reference` — required for `datasheet` and `measured`; optional for `design`/`placeholder`.
@@ -133,6 +135,8 @@ Every dimensional or geometric numeric value is a **Measure** object, never a ba
 - `note` — optional context.
 
 **Nulls mean unknown.** A whole geometry block (`footprint`, `mounting`, `clearance`, `movingEnvelope`) may be `null` when unknown. Inside a partially known block, an unknown member may also be `null`; any block containing a `null` member is incomplete and behaves like an unknown block. Null is not a source.
+
+**An empty list means confirmed none.** `holes: []`, `cutouts: []`, or `clearance.shapes: []` means the designer confirmed there are no such features; it is not the same as `null` (unknown).
 
 Bare numbers or unknown sources in geometry fields are validation errors; they must not default silently to placeholder. Non-dimensional configuration values remain plain numbers/strings: channel numbers, `pulseMs`, `addScore`, ball counts, `version`, IDs and tags. **Migrated v1 values stay `placeholder` until the user confirms them.** Rotation keeps its source like any other Measure.
 
@@ -170,7 +174,6 @@ Profiles live under `catalog.profiles` as a map from profile id to profile objec
   "label": "Standard 3 in flipper",
   "make": "purchased",
   "origin": "pivot",
-  "mpf": { "export": "supported" },
   "capabilities": { "switch": true, "coil": true, "light": false },
   "footprint": { "shape": "polygon", "points": [Point, ...] },
   "mounting": { "holes": [Hole], "cutouts": [Cutout] },
@@ -185,7 +188,6 @@ Profile fields:
 - `label` — human-readable name.
 - `make` — required, `"purchased"` or `"custom"`. Purchased profiles may only use `datasheet`/`measured` geometry for fabrication; custom profiles may use `design` geometry as well.
 - `origin` — profile-local origin convention (`"center"`, `"pivot"`, `"mounting_center"`, `"reference"`). Profile-local geometry is measured from this origin.
-- `mpf` — `{ "export": "supported" }` or `{ "export": "unsupported", "reason": "..." }`. A reason is required when unsupported.
 - `capabilities` — booleans for which logical channels the profile can provide: `switch`, `coil`, `light`.
 - `footprint` — static occupied shape on the board face, or `null` when unknown.
 - `mounting` — `{ "holes": [...], "cutouts": [...] }`, or `null` when unknown. Mounting is separate from the footprint.
@@ -194,20 +196,32 @@ Profile fields:
 
 **Do not merge these four blocks.** Footprint is the static occupied area; mounting holds holes/cutouts/fasteners; clearance holds keep-out/service envelopes; moving envelope holds swept motion. When a block is `null`, clearance checks show "not checked" and fabrication is blocked.
 
+**Profiles have no export-support field.** MPF export support is decided by an app-owned table keyed by part type, not by the project file; see the export section below. A project file can never grant export support.
+
 ### Shape anchors
 
 Every shape declares its anchor explicitly through its geometry:
 
 - **Circle:** anchored at its center, `(x, y)` offset from the profile origin (Measures; default `(0, 0)` when omitted); `diameter` is a Measure.
 - **Rect:** anchored at its center, with its own `(x, y)` offset from the profile origin (Measures; default `(0, 0)` when omitted); `width` runs along local x and `length` along local y. The rectangle is centered on that offset, not on a corner.
-- **Polygon:** vertex coordinates are relative to the profile origin; the profile origin is the anchor (no implicit centering). Vertices are listed counter-clockwise in the profile-local frame, the first point is not repeated, and the polygon must not self-intersect.
-- **Hole:** center anchor `(x, y)` relative to the profile origin; `diameter` and, for blind holes, `depth` are Measures. A hole's `kind` is `"through"`, `"blind"` or `"stud"`:
-  - `through` holes have **no `depth`**; they extend through the full board thickness and use `board.thickness` (which therefore must be `datasheet` or `measured` for fabrication).
-  - `blind` holes require a `depth` Measure.
+- **Polygon:** vertex coordinates are relative to the profile origin; the profile origin is the anchor (no implicit centering). Vertices are listed counter-clockwise in the profile-local frame, the first point is not repeated, and the polygon must not self-intersect. Stored profile polygons are always CCW; `placement.mirror: true` reflects local x and reverses winding (CCW becomes CW), so exporters must restore CCW winding by reversing vertex order after the mirror transform before any offset calculation or DXF/NC output.
+- **Hole:** center anchor `(x, y)` relative to the profile origin; `diameter` and, for blind holes, `depth` are Measures. A hole has `face`: `"top"` or `"bottom"` (defaults to the part's `placement.face`), identifying the face it is cut from. A hole's `kind` is `"through"`, `"blind"` or `"stud"`:
+  - `through` holes have **no `depth`**; they extend through the full board thickness and use `board.thickness` (which therefore must be `datasheet` or `measured` for fabrication). `face` still records the cut/entry face.
+  - `blind` holes require a `depth` Measure measured from `face`: from `z = 0` downward for `top`, or from `z = -thickness` upward for `bottom`.
   - `stud` holes/fasteners have no drilling depth.
-- **Cutouts and clearance shapes:** use the same shape anchors as footprint shapes (circle/rect/polygon), relative to the profile origin.
+- **Cutouts:** use the same shape anchors as footprint shapes (circle/rect/polygon), relative to the profile origin. A cutout has `id`, `shape`, and `face`: `"top"` or `"bottom"` (defaults to `placement.face`). With no `depth`, it is a through cutout using `board.thickness`; with `depth`, it is blind and the depth is measured from `face`.
+- **Clearance shapes:** use the same shape anchors as footprint shapes, relative to the profile origin; clearance shapes do not have a cut face.
 - **Sweep envelope:** anchored at `pivot` (`pivot.x`, `pivot.y` Measures relative to the profile origin). Angles are degrees counter-clockwise from local `+x`, with `radius` measured from the pivot; the sweep runs from `restAngle` to `raisedAngle`. `sweepDirection` follows the angular order from rest to raised.
 - **Flipper footprint:** the footprint is the **bat at rest, starting at the pivot**. The profile origin is the pivot; the bat's base starts at the pivot and extends along the rest pose (using a polygon at rest, not a centered rect). A static footprint for a flipper starts at the pivot rather than being centered on it.
+
+### Unknown geometry must still draw
+
+Unknown or incomplete geometry must still draw as a dashed **"unverified"** shape in every view. Upgrading must never make a part disappear.
+
+- Flippers with a null footprint draw the bat at rest from the known sweep `radius` and `restAngle` (as a dashed unverified shape).
+- Other parts draw whatever dimensions are known (for example a bumper's known diameter circle, or a partial rect width) as a dashed unverified outline.
+- If no usable dimension is known, or the part has no placement, draw a marker at the origin (the placement point, or the board datum `(0, 0)` when placement is absent) with the part id.
+- Unverified shapes remain selectable as parts and keep the part id visible. They differ visually from ghost layers (ghosts are opposite-face outlines) and still block fabrication and clearance checks ("not checked").
 
 ### Placement, rotation and mirror
 
@@ -244,7 +258,7 @@ A placed part:
 [ y_b ] = [ sin(r)   cos(r) ] [ 0  1 ] [ y_l ] + [ placement.y ]
 ```
 
-  where `s = -1` when `mirror` is true and `s = +1` otherwise. The reflection applies to **all four blocks** — footprint, mounting, clearance and moving envelope — including the sweep envelope. For a sweep, the pivot's local x is negated, every swept point is reflected in local x before rotation, and the sweep direction reverses (angles map as `θ → 180° - θ` mod 360). `placement.mirror` is saved in the project as part of the placement.
+  where `s = -1` when `mirror` is true and `s = +1` otherwise. The reflection applies to **all four blocks** — footprint, mounting, clearance and moving envelope — including the sweep envelope. For a sweep, the pivot's local x is negated, every swept point is reflected in local x before rotation, and the sweep direction reverses (angles map as `θ → 180° - θ` mod 360). Mirror reflection also reverses polygon winding (CCW becomes CW); exporters must restore CCW winding after applying the transform before writing DXF/NC or computing offsets. `placement.mirror` is saved in the project as part of the placement.
 - `overrides` is optional. Each named block (`footprint`, `mounting`, `clearance`, `movingEnvelope`) replaces the profile's whole block for that instance; blocks are not deep-merged. Unspecified blocks inherit from the profile. This keeps shared profiles immutable and makes per-part deviations explicit.
 - Wiring fields (`switch`, `coil`, `light`, `mainCoil`, `holdCoil`, `pulseMs`, trough `switches`, button `tag`, flipper `side`) remain part-level values with the same constraints as v1; channel numbers must match the profile's capabilities.
 
@@ -272,14 +286,22 @@ The v1 starter flippers are `batLength = 3`, `restAngle = -30°`; migrate the ri
 
 These match `flipperTip()` rounded to the 1/16" display grid (`left` tip x `8.473...` rounds to `8 1/2"`, `right` tip x `10.027...` rounds to `10"`, both y `7"`).
 
-## MPF export: unsupported types block, never drop
+## MPF export: app-owned type table, unsupported types block
 
-Before generating any MPF files, the v2 exporter resolves every part to its profile and checks `profile.mpf.export`.
+MPF export support is decided by an **app-owned table keyed by part type**, not by the project file. Profiles contain no `mpf` block, and a project file can never grant, widen or override export support. The app table is the single authority (for example):
 
-- If a part has no profile, an unknown profile, an unknown type, or a profile with `mpf.export: "unsupported"`, the **entire** export fails before writing files.
-- The error must name each blocking part id, type, profile id and the profile's reason, for example: `MPF export blocked: slingshot_left (slingshot, profile slingshot_standard): slingshot MPF mapping is not implemented in this build`.
+| Part type | Export support | Notes |
+| --- | --- | --- |
+| `flipper`, `bumper`, `plunger`, `trough`, `button` | supported | existing v1 mappings; must stay `smart_virtual` |
+| `slingshot`, `target`, `rollover` | supported in the #6 build | only after each type has an MPF test proving its mapping |
+| any other type | unsupported | export is blocked with the reason from the app table |
+
+Before generating any MPF files, the v2 exporter resolves every part's type against the app table.
+
+- If a part has an unsupported type, an unknown type, no profile, or an unknown profile, the **entire** export fails before writing files.
+- The error must name each blocking part id, type, profile id and the app table's reason, for example: `MPF export blocked: slingshot_left (slingshot, profile slingshot_standard): MPF export for type "slingshot" is not enabled in this build`.
 - Unsupported parts are never filtered out, replaced or guessed at. They remain fully present in the project, rendering, editing, save/reopen and round-trip.
-- Slingshots, standup targets and rollover lanes get MPF export in the #6 build; each mapping must be proven by an MPF test before its profile is marked `"supported"`. Until such a test exists, that profile stays `"unsupported"` and blocks export.
+- Slingshots, standup targets and rollover lanes get MPF export in the #6 build; each type entry is enabled only after an MPF test proves that mapping. Until such a test lands, the app table marks that type unsupported and blocks export.
 - Export must still be `smart_virtual`; no v2 export path may add physical outputs.
 
 ## v1 to v2 migration
@@ -303,7 +325,7 @@ Migration is deterministic, one-way, and accepts only a valid v1 project (`valid
    - Do not create, split, merge or delete parts or rules.
 3. **Legacy profiles must not invent geometry**
    - Add deterministic legacy profiles to `catalog.profiles`: `legacy_bumper_v1`, `legacy_flipper_v1`, `legacy_plunger_v1`, `legacy_trough_v1`, `legacy_button_v1` (only those used by the project).
-   - Each legacy profile has `make: "purchased"` until the user confirms otherwise, `mpf.export: "supported"` for the v1-supported types, and `origin` conventions from the table below.
+   - Each legacy profile has `make: "purchased"` until the user confirms otherwise and the `origin` conventions from the table below. Profiles carry no export-support fields; the existing v1-supported part types remain supported through the app-owned export table.
    - **Unknown blocks are `null`, not placeholder shapes.** Never add a pivot hole, clearance circle, mounting array or invented bat width. Known v1 measurements are carried as `placeholder` Measures; unknown members inside a block are `null`. The migrated blocks are:
 
      | Type | `footprint` | `mounting` | `clearance` | `movingEnvelope` |
@@ -323,12 +345,13 @@ Migration is deterministic, one-way, and accepts only a valid v1 project (`valid
 5. **Post-migration validation**
    - The migrated project must pass v2 validation and keep all ids identical to the v1 source.
    - Migration is deterministic: the same v1 input always produces the same v2 JSON.
+   - Upgrading must never make a part disappear: unknown geometry still renders as a dashed "unverified" shape or an origin marker as described above.
    - v2 is not downgraded to v1; there is no reverse migration in this design.
 
 ## Examples
 
-- [examples/tiny-table-v2.json](examples/tiny-table-v2.json) — the starter table migrated from v1. All part and rule ids match `projects/tiny-table.json`; `bumper_1`, `bumper_2`, `bumper_3`, `plunger`, `trough`, `start`, `left` and `right` are unchanged, rules and `initialState` are unchanged. Board outline and part placements are placeholder Measures, `board.thickness` is `null`, unknown blocks are `null` (no pivot hole, no fabricated clearances), and the right flipper has `placement.mirror: true`. All profiles are `make: "purchased"` and `mpf.export: "supported"`.
-- [examples/slingshot-target-lane-v2.json](examples/slingshot-target-lane-v2.json) — an original design using `slingshot_left`, `slingshot_right`, `target_left`, `target_right` and `rollover_lane`. Board outline, placements and rotations use `source: "design"`; the slingshot profile is `make: "custom"` with `design` geometry; purchased profiles use placeholder geometry with through holes that have no `depth`. Slingshots, targets and rollover lanes are marked `mpf.export: "supported"` per the #6 decision (each mapping must be proven by an MPF test before release).
+- [examples/tiny-table-v2.json](examples/tiny-table-v2.json) — the starter table migrated from v1. All part and rule ids match `projects/tiny-table.json`; `bumper_1`, `bumper_2`, `bumper_3`, `plunger`, `trough`, `start`, `left` and `right` are unchanged, rules and `initialState` are unchanged. Board outline and part placements are placeholder Measures, `board.thickness` is `null`, unknown blocks are `null` (no pivot hole, no fabricated clearances), and the right flipper has `placement.mirror: true`. All profiles are `make: "purchased"` and carry no export-support fields; export support comes from the app-owned part-type table.
+- [examples/slingshot-target-lane-v2.json](examples/slingshot-target-lane-v2.json) — an original design using `slingshot_left`, `slingshot_right`, `target_left`, `target_right` and `rollover_lane`. Board outline, placements and rotations use `source: "design"`; the slingshot profile is `make: "custom"` with `design` geometry and a CCW footprint polygon; purchased profiles use placeholder geometry with through holes that have no `depth` and face fields (`top` or `bottom` as appropriate), and the flipper clearance is `null`. Profiles have no `mpf` blocks; slingshot, target and rollover export support is supplied by the app-owned table for the #6 build (each mapping must be proven by an MPF test before release).
 
 ## Decisions
 
