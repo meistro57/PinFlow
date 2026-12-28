@@ -1,0 +1,903 @@
+{
+  "format": "pinflow-machine",
+  "version": 2,
+  "name": "Slingshot Target Lane",
+  "units": "in",
+  "board": {
+    "datum": "top-bottom-left",
+    "datumNote": "bottom-left of playfield, x right, y toward the backbox",
+    "outline": {
+      "kind": "rect",
+      "width": {
+        "value": 20.25,
+        "source": "placeholder",
+        "note": "design dimension placeholder"
+      },
+      "length": {
+        "value": 42,
+        "source": "placeholder",
+        "note": "design dimension placeholder"
+      }
+    },
+    "thickness": {
+      "value": 0.5,
+      "source": "placeholder",
+      "note": "design thickness placeholder; measure before fabrication"
+    }
+  },
+  "game": {
+    "ballsPerGame": 3,
+    "ballsInstalled": 3
+  },
+  "catalog": {
+    "profiles": {
+      "bumper_standard_3in": {
+        "type": "bumper",
+        "label": "Standard 3 in bumper",
+        "origin": "center",
+        "mpf": {
+          "export": "supported"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": true
+        },
+        "footprint": {
+          "shape": "circle",
+          "diameter": {
+            "value": 3,
+            "source": "placeholder",
+            "note": "example profile placeholder"
+          }
+        },
+        "mounting": {
+          "holes": [
+            {
+              "id": "mount_l",
+              "x": {
+                "value": -1,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "y": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "diameter": {
+                "value": 0.15,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "kind": "through",
+              "depth": {
+                "value": 0.5,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              }
+            },
+            {
+              "id": "mount_r",
+              "x": {
+                "value": 1,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "y": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "diameter": {
+                "value": 0.15,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "kind": "through",
+              "depth": {
+                "value": 0.5,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              }
+            }
+          ],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": [
+            {
+              "id": "ball_clearance",
+              "shape": {
+                "shape": "circle",
+                "diameter": {
+                  "value": 4,
+                  "source": "placeholder",
+                  "note": "example ball clearance placeholder"
+                }
+              },
+              "reason": "placeholder ball/mechanism clearance"
+            }
+          ]
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      },
+      "flipper_standard_3in": {
+        "type": "flipper",
+        "label": "Standard 3 in flipper",
+        "origin": "pivot",
+        "mpf": {
+          "export": "supported"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 3,
+            "source": "placeholder",
+            "note": "example bat footprint placeholder"
+          },
+          "length": {
+            "value": 0.5,
+            "source": "placeholder",
+            "note": "example bat footprint placeholder"
+          }
+        },
+        "mounting": {
+          "holes": [
+            {
+              "id": "pivot",
+              "x": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "example pivot mounting placeholder"
+              },
+              "y": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "example pivot mounting placeholder"
+              },
+              "diameter": {
+                "value": 0.25,
+                "source": "placeholder",
+                "note": "example pivot mounting placeholder"
+              },
+              "kind": "through",
+              "depth": {
+                "value": 0.5,
+                "source": "placeholder",
+                "note": "example pivot mounting placeholder"
+              }
+            }
+          ],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": [
+            {
+              "id": "bat_clearance",
+              "shape": {
+                "shape": "rect",
+                "width": {
+                  "value": 3,
+                  "source": "placeholder",
+                  "note": "example clearance placeholder"
+                },
+                "length": {
+                  "value": 1,
+                  "source": "placeholder",
+                  "note": "example clearance placeholder"
+                }
+              },
+              "reason": "placeholder bat clearance"
+            }
+          ]
+        },
+        "movingEnvelope": {
+          "kind": "sweep",
+          "pivot": {
+            "x": {
+              "value": 0,
+              "source": "placeholder",
+              "note": "profile pivot placeholder"
+            },
+            "y": {
+              "value": 0,
+              "source": "placeholder",
+              "note": "profile pivot placeholder"
+            }
+          },
+          "restAngle": {
+            "value": -30,
+            "source": "placeholder",
+            "note": "example rest angle placeholder"
+          },
+          "raisedAngle": {
+            "value": 30,
+            "source": "placeholder",
+            "note": "example raised angle placeholder"
+          },
+          "radius": {
+            "value": 3,
+            "source": "placeholder",
+            "note": "example bat radius placeholder"
+          }
+        }
+      },
+      "plunger_standard": {
+        "type": "plunger",
+        "label": "Standard plunger",
+        "origin": "reference",
+        "mpf": {
+          "export": "supported"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 1.5,
+            "source": "placeholder",
+            "note": "example lane footprint placeholder"
+          },
+          "length": {
+            "value": 1,
+            "source": "placeholder",
+            "note": "example lane footprint placeholder"
+          }
+        },
+        "mounting": {
+          "holes": [],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": [
+            {
+              "id": "lane_clearance",
+              "shape": {
+                "shape": "rect",
+                "width": {
+                  "value": 1.5,
+                  "source": "placeholder",
+                  "note": "example clearance placeholder"
+                },
+                "length": {
+                  "value": 4,
+                  "source": "placeholder",
+                  "note": "example clearance placeholder"
+                }
+              },
+              "reason": "placeholder lane clearance"
+            }
+          ]
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      },
+      "trough_standard_3ball": {
+        "type": "trough",
+        "label": "3-ball trough",
+        "origin": "reference",
+        "mpf": {
+          "export": "supported"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 5,
+            "source": "placeholder",
+            "note": "example trough footprint placeholder"
+          },
+          "length": {
+            "value": 2,
+            "source": "placeholder",
+            "note": "example trough footprint placeholder"
+          }
+        },
+        "mounting": {
+          "holes": [],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": []
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      },
+      "start_button_standard": {
+        "type": "button",
+        "label": "Start button",
+        "origin": "center",
+        "mpf": {
+          "export": "supported"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": false
+        },
+        "footprint": {
+          "shape": "circle",
+          "diameter": {
+            "value": 1,
+            "source": "placeholder",
+            "note": "example button footprint placeholder"
+          }
+        },
+        "mounting": {
+          "holes": [],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": []
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      },
+      "slingshot_standard": {
+        "type": "slingshot",
+        "label": "Standard slingshot",
+        "origin": "mounting_center",
+        "mpf": {
+          "export": "unsupported",
+          "reason": "slingshot MPF mapping is not implemented in the v2 design"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": false
+        },
+        "footprint": {
+          "shape": "polygon",
+          "points": [
+            {
+              "x": {
+                "value": -1.5,
+                "source": "placeholder",
+                "note": "example slingshot footprint placeholder"
+              },
+              "y": {
+                "value": -1,
+                "source": "placeholder",
+                "note": "example slingshot footprint placeholder"
+              }
+            },
+            {
+              "x": {
+                "value": 1.5,
+                "source": "placeholder",
+                "note": "example slingshot footprint placeholder"
+              },
+              "y": {
+                "value": -1,
+                "source": "placeholder",
+                "note": "example slingshot footprint placeholder"
+              }
+            },
+            {
+              "x": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "example slingshot footprint placeholder"
+              },
+              "y": {
+                "value": 1.5,
+                "source": "placeholder",
+                "note": "example slingshot footprint placeholder"
+              }
+            }
+          ]
+        },
+        "mounting": {
+          "holes": [
+            {
+              "id": "mount_left",
+              "x": {
+                "value": -1.1,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "y": {
+                "value": -0.6,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "diameter": {
+                "value": 0.15,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "kind": "through",
+              "depth": {
+                "value": 0.5,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              }
+            },
+            {
+              "id": "mount_right",
+              "x": {
+                "value": 1.1,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "y": {
+                "value": -0.6,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "diameter": {
+                "value": 0.15,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "kind": "through",
+              "depth": {
+                "value": 0.5,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              }
+            }
+          ],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": [
+            {
+              "id": "rubber_clearance",
+              "shape": {
+                "shape": "circle",
+                "diameter": {
+                  "value": 4,
+                  "source": "placeholder",
+                  "note": "example slingshot clearance placeholder"
+                }
+              },
+              "reason": "placeholder rubber/mechanism clearance"
+            }
+          ]
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      },
+      "standup_target_standard": {
+        "type": "target",
+        "label": "Standard standup target",
+        "origin": "reference",
+        "mpf": {
+          "export": "unsupported",
+          "reason": "target MPF mapping is not implemented in the v2 design"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 1,
+            "source": "placeholder",
+            "note": "example target footprint placeholder"
+          },
+          "length": {
+            "value": 0.5,
+            "source": "placeholder",
+            "note": "example target footprint placeholder"
+          }
+        },
+        "mounting": {
+          "holes": [
+            {
+              "id": "mount",
+              "x": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "y": {
+                "value": 0,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "diameter": {
+                "value": 0.15,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              },
+              "kind": "through",
+              "depth": {
+                "value": 0.5,
+                "source": "placeholder",
+                "note": "example mounting placeholder"
+              }
+            }
+          ],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": [
+            {
+              "id": "front_clearance",
+              "shape": {
+                "shape": "rect",
+                "width": {
+                  "value": 1,
+                  "source": "placeholder",
+                  "note": "example target clearance placeholder"
+                },
+                "length": {
+                  "value": 1.5,
+                  "source": "placeholder",
+                  "note": "example target clearance placeholder"
+                }
+              },
+              "reason": "placeholder target clearance"
+            }
+          ]
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      },
+      "rollover_lane_standard": {
+        "type": "rollover",
+        "label": "Standard rollover lane",
+        "origin": "reference",
+        "mpf": {
+          "export": "unsupported",
+          "reason": "rollover lane MPF mapping is not implemented in the v2 design"
+        },
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": true
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 1.5,
+            "source": "placeholder",
+            "note": "example rollover footprint placeholder"
+          },
+          "length": {
+            "value": 4,
+            "source": "placeholder",
+            "note": "example rollover footprint placeholder"
+          }
+        },
+        "mounting": {
+          "holes": [],
+          "cutouts": []
+        },
+        "clearance": {
+          "shapes": [
+            {
+              "id": "lane_clearance",
+              "shape": {
+                "shape": "rect",
+                "width": {
+                  "value": 1.5,
+                  "source": "placeholder",
+                  "note": "example rollover clearance placeholder"
+                },
+                "length": {
+                  "value": 4,
+                  "source": "placeholder",
+                  "note": "example clearance placeholder"
+                }
+              },
+              "reason": "placeholder ball passage clearance"
+            }
+          ]
+        },
+        "movingEnvelope": {
+          "kind": "none"
+        }
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "left",
+      "type": "flipper",
+      "profile": "flipper_standard_3in",
+      "side": "left",
+      "placement": {
+        "x": {
+          "value": 5.875,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 8.5,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 1,
+      "mainCoil": 1,
+      "holdCoil": 2,
+      "pulseMs": 20
+    },
+    {
+      "id": "right",
+      "type": "flipper",
+      "profile": "flipper_standard_3in",
+      "side": "right",
+      "placement": {
+        "x": {
+          "value": 12.625,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 8.5,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 2,
+      "mainCoil": 3,
+      "holdCoil": 4,
+      "pulseMs": 20
+    },
+    {
+      "id": "bumper_1",
+      "type": "bumper",
+      "profile": "bumper_standard_3in",
+      "placement": {
+        "x": {
+          "value": 9.25,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 30,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 10,
+      "coil": 10,
+      "light": 1,
+      "pulseMs": 20
+    },
+    {
+      "id": "slingshot_left",
+      "type": "slingshot",
+      "profile": "slingshot_standard",
+      "placement": {
+        "x": {
+          "value": 4.5,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "y": {
+          "value": 13,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "rotation": {
+          "value": -20,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 11,
+      "coil": 11,
+      "pulseMs": 20
+    },
+    {
+      "id": "slingshot_right",
+      "type": "slingshot",
+      "profile": "slingshot_standard",
+      "placement": {
+        "x": {
+          "value": 15.75,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "y": {
+          "value": 13,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "rotation": {
+          "value": 20,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 12,
+      "coil": 12,
+      "pulseMs": 20
+    },
+    {
+      "id": "target_left",
+      "type": "target",
+      "profile": "standup_target_standard",
+      "placement": {
+        "x": {
+          "value": 6,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 22,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 13
+    },
+    {
+      "id": "target_right",
+      "type": "target",
+      "profile": "standup_target_standard",
+      "placement": {
+        "x": {
+          "value": 14.25,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 22,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 14
+    },
+    {
+      "id": "rollover_lane",
+      "type": "rollover",
+      "profile": "rollover_lane_standard",
+      "placement": {
+        "x": {
+          "value": 9.25,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 38,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 15,
+      "light": 2
+    },
+    {
+      "id": "plunger",
+      "type": "plunger",
+      "profile": "plunger_standard",
+      "placement": {
+        "x": {
+          "value": 19.25,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 4,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switch": 20
+    },
+    {
+      "id": "trough",
+      "type": "trough",
+      "profile": "trough_standard_3ball",
+      "placement": {
+        "x": {
+          "value": 9.25,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "y": {
+          "value": 2,
+          "source": "placeholder",
+          "note": "design placement placeholder"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "design rotation placeholder"
+        },
+        "face": "top"
+      },
+      "switches": [
+        21,
+        22,
+        23
+      ],
+      "coil": 20,
+      "pulseMs": 25
+    },
+    {
+      "id": "start",
+      "type": "button",
+      "profile": "start_button_standard",
+      "tag": "start",
+      "switch": 30
+    }
+  ],
+  "rules": [
+    {
+      "id": "bumper_1_score",
+      "when": "bumper_1",
+      "addScore": 100
+    }
+  ],
+  "initialState": {
+    "activeSwitches": [
+      "trough_1",
+      "trough_2",
+      "trough_3"
+    ]
+  }
+}
