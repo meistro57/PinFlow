@@ -114,6 +114,7 @@ test('unsupported v2 parts block export and are named', () => {
   const m = clone(readJson('docs/examples/slingshot-target-lane-v2.json'));
   m.catalog.profiles.standup_target_standard.type = 'lamp';
   for (const id of ['target_left', 'target_right']) m.parts.find((p) => p.id === id).type = 'lamp';
+  m.rules = m.rules.filter((r) => r.when !== 'target_left' && r.when !== 'target_right');
   assert.deepEqual(validateV2(m).errors, []);
   assert.throws(() => exportMpf(m), (err) => {
     assert.match(err.message, /MPF export blocked: target_left \(lamp, profile standup_target_standard\)/);
@@ -125,6 +126,7 @@ test('unsupported v2 parts block export and are named', () => {
   const unknown = clone(readJson('docs/examples/slingshot-target-lane-v2.json'));
   unknown.catalog.profiles.rollover_lane_standard.type = 'saucer';
   unknown.parts.find((p) => p.id === 'rollover_lane').type = 'saucer';
+  unknown.rules = unknown.rules.filter((r) => r.when !== 'rollover_lane');
   assert.throws(() => exportMpf(unknown), /MPF export blocked: rollover_lane \(saucer, profile rollover_lane_standard\): MPF export for type "saucer" is not enabled in this build/);
 });
 

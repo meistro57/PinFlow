@@ -868,6 +868,31 @@
       "id": "bumper_1_score",
       "when": "bumper_1",
       "addScore": 100
+    },
+    {
+      "id": "slingshot_left_score",
+      "when": "slingshot_left",
+      "addScore": 110
+    },
+    {
+      "id": "slingshot_right_score",
+      "when": "slingshot_right",
+      "addScore": 120
+    },
+    {
+      "id": "target_left_score",
+      "when": "target_left",
+      "addScore": 130
+    },
+    {
+      "id": "target_right_score",
+      "when": "target_right",
+      "addScore": 140
+    },
+    {
+      "id": "rollover_lane_score",
+      "when": "rollover_lane",
+      "addScore": 150
     }
   ],
   "initialState": {

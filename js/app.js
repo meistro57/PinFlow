@@ -9,7 +9,9 @@ import {
   SNAP_STEPS, DEFAULT_SNAP, addCatalogPart, removeParts, duplicateParts, mirrorParts,
   rotateParts, setPartRotation, clampGroupDelta, moveParts, catalogItemBlockReason, snapClamp, snapTo,
   setPartPlacementField, setBallsInstalled, troughResizeNeeded, addedValidationErrors,
+  addPartRule, removePartRule, setPartRuleScore, ruleForPart,
 } from './domain/v2/edit.js';
+import { isScoringType } from './domain/v2/model.js';
 import { CATALOG_ITEMS, CATALOG_CATEGORIES, catalogProfile } from './catalog.js';
 import { newBench, act } from './domain/bench.js';
 import { exportMpf } from './mpf/export.js';
@@ -493,9 +495,15 @@ function drawPanelV2(p) {
   const wiring = Object.entries(NUMBERS).filter(([key]) => p[key] !== undefined).map(([key, name]) =>
     `<label class="q"><span>${name}</span><input class="inp" data-key="${key}" value="${esc(p[key])}" autocomplete="off"></label>`).join('');
   if (wiring) html += `<h3 class="sub">Wiring</h3><div class="fields">${wiring}</div>`;
-  const rules = machine.rules.filter((r) => r.when === p.id);
-  if (rules.length) {
-    html += `<div class="fields">${rules.map((r) => `<label class="q"><span>Points</span><input class="inp" data-key="addScore" value="${esc(r.addScore)}" autocomplete="off"></label>`).join('')}</div>`;
+  if (isScoringType(p.type)) {
+    const rule = ruleForPart(machine, p.id);
+    html += '<h3 class="sub">Scoring</h3>';
+    if (rule) {
+      html += `<div class="fields"><label class="q"><span>Points</span><input class="inp" data-key="addScore" value="${esc(rule.addScore)}" autocomplete="off"></label></div>`
+        + `<button class="btn small danger" data-a="removepoints" type="button"${testing ? ' disabled' : ''}>Remove points</button>`;
+    } else {
+      html += `<p class="hint" data-no-rule>No scoring rule yet.</p><button class="btn small" data-a="addpoints" type="button"${testing ? ' disabled' : ''}>Add points</button>`;
+    }
   }
   html += actionButtonsHtml();
   html += '</div>';
@@ -558,7 +566,7 @@ function updateTools() {
   sheet.dataset.tool = tool;
   const v2 = isV2Machine();
   const hint = testing
-    ? 'Click a bumper to hit it · drag empty space to pan · scroll or pinch to zoom'
+    ? 'Click a bumper, slingshot, target or rollover to hit it · drag empty space to pan · scroll or pinch to zoom'
     : tool === 'pan'
       ? 'Drag to pan · scroll or pinch to zoom · press F to fit'
       : v2
@@ -575,7 +583,7 @@ function drawBench() {
   $('score').textContent = bench.score.toLocaleString('en-US');
   $('ball').textContent = bench.phase === 'attract' ? (bench.ball ? 'Game over' : 'Press Start') : `Ball ${bench.ball} of ${machine.game.ballsPerGame}`;
   $('bStart').disabled = bench.phase !== 'attract'; $('bPlunge').disabled = bench.phase !== 'lane'; $('bDrain').disabled = bench.phase !== 'play';
-  $('hits').innerHTML = machine.parts.filter((p) => p.type === 'bumper').map((p) => `<button type="button" data-hit="${esc(p.id)}" ${bench.phase === 'play' ? '' : 'disabled'}>${esc(label(p))}</button>`).join('');
+  $('hits').innerHTML = machine.parts.filter((p) => isScoringType(p.type)).map((p) => `<button type="button" data-hit="${esc(p.id)}" ${bench.phase === 'play' ? '' : 'disabled'}>${esc(label(p))}</button>`).join('');
   $('events').innerHTML = bench.events.slice(-200).reverse().map((e) => `<li><time>${(e.at / 1000).toFixed(2)}s</time> ${esc(e.text)}</li>`).join('');
 }
 
@@ -672,6 +680,8 @@ function doAction(action) {
   else if (action === 'mirror') mirrorSelected();
   else if (action === 'rotminus') rotateSelected(-15);
   else if (action === 'rotplus') rotateSelected(15);
+  else if (action === 'addpoints') { const p = part(); if (p) runEdit(() => addPartRule(machine, p.id)); }
+  else if (action === 'removepoints') { const p = part(); if (p) runEdit(() => removePartRule(machine, p.id)); }
   else if (action === 'none') { selectedIds = new Set(); render(); }
 }
 
@@ -974,7 +984,7 @@ function openGuide() {
       <p>Pick a part in the left list or on the drawing to edit its size, position and wiring numbers in the right panel. In v2 tables, the Parts tab has a searchable catalog: click a part to add it in a clear spot, or drag it onto the playfield. Shift-click or drag a box selects several parts; drag them together, duplicate, mirror, rotate with the handle (15°, or 1° with Shift) or type a rotation. Arrow keys nudge by the snap step.</p>
       <p><b>Table</b> edits the playfield size, balls per game and which switches start closed. All lengths accept feet and inches such as <code>1'-6 1/2"</code> or plain inches.</p>
       <h2>Test</h2>
-      <p>Switch to <b>Test</b> to run the virtual bench. Start, plunge, hit bumpers and drain; the score and timestamped event history update from the same rules exported to MPF. Nothing physical is driven.</p>
+      <p>Switch to <b>Test</b> to run the virtual bench. Start, plunge, hit bumpers, slingshots, targets and rollovers, and drain; the score and timestamped event history update from the same rules exported to MPF. Nothing physical is driven.</p>
       <h2>Checks and export</h2>
       <p>The Checks panel lists blocking errors and warnings. Export is available when there are no errors; it downloads a zip with an MPF 0.81.0 machine folder and a dimensioned playfield SVG.</p>
       <h2>Keys</h2>
@@ -1184,6 +1194,14 @@ panel.addEventListener('change', (e) => {
   const v = k in LENGTHS ? parseLen(e.target.value) : e.target.value.trim() === '' ? NaN : Number(e.target.value);
   if (!Number.isFinite(v)) { toast(k in LENGTHS ? 'Enter a length like 1\'-6 1/2"' : 'Enter a number'); render(); return; }
   if (['diameter', 'batLength', 'laneWidth', 'drainWidth'].includes(k) && v <= 0) { toast('Must be more than zero'); render(); return; }
+  if (k === 'addScore') {
+    if (!Number.isSafeInteger(v) || v < 0) { toast('Enter a whole number of points, 0 or more'); render(); return; }
+    if (isV2Machine()) {
+      const result = runEdit(() => setPartRuleScore(machine, p.id, v));
+      if (!result.ok) render();
+      return;
+    }
+  }
   snapshot();
   if (k === 'addScore') { const r = machine.rules.find((x) => x.when === p.id); if (r) r.addScore = v; }
   else if ((k === 'x' || k === 'y') && !isV2Machine()) p[k] = snapTo(v, 0.0625);
@@ -1525,7 +1543,7 @@ sheet.addEventListener('pointerdown', (e) => {
   if (activePointers.size > 2) return;
   const g = e.target.closest('[data-id]');
   if (testing) {
-    if (g && machine.parts.some((p) => p.id === g.dataset.id && p.type === 'bumper')) {
+    if (g && machine.parts.some((p) => p.id === g.dataset.id && isScoringType(p.type))) {
       benchDo({ do: 'hit', part: g.dataset.id });
       activePointers.delete(e.pointerId);
       return;

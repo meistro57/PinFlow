@@ -1,6 +1,6 @@
 {
   "name": "pinflow",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Pinball playfield designer that exports to Mission Pinball Framework",
   "type": "module",
   "scripts": {
