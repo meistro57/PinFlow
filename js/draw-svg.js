@@ -1,10 +1,14 @@
 // Dimensioned plan view, drawn from the same machine file the MPF export uses.
 import { ftIn, inch, esc } from './util.js';
 import { flipperTip } from './domain/machine.js';
+import { drawSvgV2 } from './draw-svg-v2.js';
 
 export const SCALE = 18, PAD = 5;
 
 export function drawSvg(m, { selected = null, grid = false, dimensions = true } = {}) {
+  if (m && typeof m === 'object' && !Array.isArray(m) && m.version === 2) {
+    return drawSvgV2(m, { selected, grid, dimensions }, SCALE, PAD);
+  }
   const S = SCALE, pad = PAD;
   const W = m.playfield.width, L = m.playfield.length;
   const X = (x) => ((x + pad) * S).toFixed(1), Y = (y) => ((L - y + pad) * S).toFixed(1);

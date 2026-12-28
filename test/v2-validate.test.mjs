@@ -221,3 +221,48 @@ test('warns when left flipper is mirrored or right flipper is not', () => {
   rightPlain.parts.find((x) => x.id === 'right').placement.mirror = false;
   assert.ok(validateV2(rightPlain).warnings.some((w) => /right flipper should be mirrored/.test(w)));
 });
+
+const notchedBoard = () => ({
+  kind: 'polygon',
+  points: [
+    { x: M(0), y: M(0) }, { x: M(20.25), y: M(0) }, { x: M(20.25), y: M(42) },
+    { x: M(9.5), y: M(42) }, { x: M(9.5), y: M(37) }, { x: M(9.4), y: M(37) },
+    { x: M(9.4), y: M(42) }, { x: M(0), y: M(42) },
+  ],
+});
+
+bad('part footprint leaves a polygon board outline while still inside its bounding box', (p) => {
+  p.board.outline = notchedBoard();
+}, /rollover_lane: footprint is outside the board outline/);
+
+bad('narrow polygon notch catches a circle hole exactly without sampling', (p) => {
+  p.board.outline = {
+    kind: 'polygon',
+    points: [
+      { x: M(0), y: M(0) }, { x: M(20.25), y: M(0) }, { x: M(20.25), y: M(42) },
+      { x: M(9.255), y: M(42) }, { x: M(9.255), y: M(29.5) }, { x: M(9.25), y: M(29.5) },
+      { x: M(9.25), y: M(42) }, { x: M(0), y: M(42) },
+    ],
+  };
+  const hole = p.catalog.profiles.bumper_standard_3in.mounting.holes[0];
+  hole.x.value = -0.25;
+  hole.y.value = 0;
+  hole.diameter.value = 0.6;
+}, /bumper_1: hole "mount_l" is outside the board outline/);
+
+bad('narrow polygon notch catches a cutout edge without sampling', (p) => {
+  p.board.outline = {
+    kind: 'polygon',
+    points: [
+      { x: M(0), y: M(0) }, { x: M(20.25), y: M(0) }, { x: M(20.25), y: M(42) },
+      { x: M(5.01), y: M(42) }, { x: M(5.01), y: M(12.5) }, { x: M(5.0), y: M(12.5) },
+      { x: M(5.0), y: M(42) }, { x: M(0), y: M(42) },
+    ],
+  };
+  p.catalog.profiles.slingshot_standard.mounting.cutouts[0].shape = {
+    shape: 'rect',
+    width: M(2), length: M(1),
+    x: M(0), y: M(0),
+  };
+  p.catalog.profiles.slingshot_standard.mounting.cutouts[0].id = 'arm_slot';
+}, /slingshot_left: cutout "arm_slot" is outside the board outline/);
