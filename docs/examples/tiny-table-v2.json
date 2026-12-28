@@ -1,0 +1,386 @@
+{
+  "format": "pinflow-machine",
+  "version": 2,
+  "name": "Tiny Table",
+  "units": "in",
+  "board": {
+    "datum": "top-bottom-left",
+    "datumNote": "bottom-left of playfield, x right, y toward the backbox",
+    "outline": {
+      "kind": "rect",
+      "width": {
+        "value": 20.25,
+        "source": "placeholder",
+        "note": "migrated from v1 playfield.width; placeholder until confirmed"
+      },
+      "length": {
+        "value": 42,
+        "source": "placeholder",
+        "note": "migrated from v1 playfield.length; placeholder until confirmed"
+      }
+    },
+    "thickness": null
+  },
+  "game": {
+    "ballsPerGame": 3,
+    "ballsInstalled": 3
+  },
+  "catalog": {
+    "profiles": {
+      "legacy_bumper_v1": {
+        "type": "bumper",
+        "label": "Legacy v1 bumper",
+        "make": "purchased",
+        "origin": "center",
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": true
+        },
+        "footprint": {
+          "shape": "circle",
+          "diameter": {
+            "value": 3,
+            "source": "placeholder",
+            "note": "migrated from v1 diameter; placeholder until confirmed"
+          }
+        },
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
+      },
+      "legacy_flipper_v1": {
+        "type": "flipper",
+        "label": "Legacy v1 flipper",
+        "make": "purchased",
+        "origin": "pivot",
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": false
+        },
+        "footprint": null,
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": {
+          "kind": "sweep",
+          "pivot": {
+            "x": {
+              "value": 0,
+              "source": "placeholder",
+              "note": "profile pivot at origin; placeholder"
+            },
+            "y": {
+              "value": 0,
+              "source": "placeholder",
+              "note": "profile pivot at origin; placeholder"
+            }
+          },
+          "restAngle": {
+            "value": -30,
+            "source": "placeholder",
+            "note": "migrated from v1 restAngle; placeholder until confirmed"
+          },
+          "raisedAngle": null,
+          "radius": {
+            "value": 3,
+            "source": "placeholder",
+            "note": "migrated from v1 batLength; placeholder until confirmed"
+          }
+        }
+      },
+      "legacy_plunger_v1": {
+        "type": "plunger",
+        "label": "Legacy v1 plunger",
+        "make": "purchased",
+        "origin": "reference",
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 1.5,
+            "source": "placeholder",
+            "note": "width migrated from v1 laneWidth; length unknown; placeholder until confirmed"
+          },
+          "length": null
+        },
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
+      },
+      "legacy_trough_v1": {
+        "type": "trough",
+        "label": "Legacy v1 trough",
+        "make": "purchased",
+        "origin": "reference",
+        "capabilities": {
+          "switch": true,
+          "coil": true,
+          "light": false
+        },
+        "footprint": {
+          "shape": "rect",
+          "width": {
+            "value": 5,
+            "source": "placeholder",
+            "note": "width migrated from v1 drainWidth; length unknown; placeholder until confirmed"
+          },
+          "length": null
+        },
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
+      },
+      "legacy_button_v1": {
+        "type": "button",
+        "label": "Legacy v1 button",
+        "make": "purchased",
+        "origin": "center",
+        "capabilities": {
+          "switch": true,
+          "coil": false,
+          "light": false
+        },
+        "footprint": null,
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
+      }
+    }
+  },
+  "parts": [
+    {
+      "id": "left",
+      "type": "flipper",
+      "profile": "legacy_flipper_v1",
+      "side": "left",
+      "placement": {
+        "x": {
+          "value": 5.875,
+          "source": "placeholder",
+          "note": "migrated from v1 x; placeholder until confirmed"
+        },
+        "y": {
+          "value": 8.5,
+          "source": "placeholder",
+          "note": "migrated from v1 y; placeholder until confirmed"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "v1 had no rotation; placeholder until confirmed"
+        },
+        "face": "top",
+        "mirror": false
+      },
+      "switch": 1,
+      "mainCoil": 1,
+      "holdCoil": 2,
+      "pulseMs": 20
+    },
+    {
+      "id": "right",
+      "type": "flipper",
+      "profile": "legacy_flipper_v1",
+      "side": "right",
+      "placement": {
+        "x": {
+          "value": 12.625,
+          "source": "placeholder",
+          "note": "migrated from v1 x; placeholder until confirmed"
+        },
+        "y": {
+          "value": 8.5,
+          "source": "placeholder",
+          "note": "migrated from v1 y; placeholder until confirmed"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "v1 had no rotation; placeholder until confirmed"
+        },
+        "face": "top",
+        "mirror": true
+      },
+      "switch": 2,
+      "mainCoil": 3,
+      "holdCoil": 4,
+      "pulseMs": 20
+    },
+    {
+      "id": "bumper_1",
+      "type": "bumper",
+      "profile": "legacy_bumper_v1",
+      "placement": {
+        "x": {
+          "value": 6,
+          "source": "placeholder",
+          "note": "migrated from v1 x; placeholder until confirmed"
+        },
+        "y": {
+          "value": 30,
+          "source": "placeholder",
+          "note": "migrated from v1 y; placeholder until confirmed"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "v1 had no rotation; placeholder until confirmed"
+        },
+        "face": "top",
+        "mirror": false
+      },
+      "switch": 10,
+      "coil": 10,
+      "light": 1,
+      "pulseMs": 20
+    },
+    {
+      "id": "bumper_2",
+      "type": "bumper",
+      "profile": "legacy_bumper_v1",
+      "placement": {
+        "x": {
+          "value": 12.5,
+          "source": "placeholder",
+          "note": "migrated from v1 x; placeholder until confirmed"
+        },
+        "y": {
+          "value": 30,
+          "source": "placeholder",
+          "note": "migrated from v1 y; placeholder until confirmed"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "v1 had no rotation; placeholder until confirmed"
+        },
+        "face": "top",
+        "mirror": false
+      },
+      "switch": 11,
+      "coil": 11,
+      "light": 2,
+      "pulseMs": 20
+    },
+    {
+      "id": "bumper_3",
+      "type": "bumper",
+      "profile": "legacy_bumper_v1",
+      "placement": {
+        "x": {
+          "value": 9.25,
+          "source": "placeholder",
+          "note": "migrated from v1 x; placeholder until confirmed"
+        },
+        "y": {
+          "value": 25,
+          "source": "placeholder",
+          "note": "migrated from v1 y; placeholder until confirmed"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "v1 had no rotation; placeholder until confirmed"
+        },
+        "face": "top",
+        "mirror": false
+      },
+      "switch": 12,
+      "coil": 12,
+      "light": 3,
+      "pulseMs": 20
+    },
+    {
+      "id": "plunger",
+      "type": "plunger",
+      "profile": "legacy_plunger_v1",
+      "placement": {
+        "x": {
+          "value": 19.25,
+          "source": "placeholder",
+          "note": "migrated from v1 x; placeholder until confirmed"
+        },
+        "y": {
+          "value": 4,
+          "source": "placeholder",
+          "note": "migrated from v1 y; placeholder until confirmed"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "v1 had no rotation; placeholder until confirmed"
+        },
+        "face": "top",
+        "mirror": false
+      },
+      "switch": 20
+    },
+    {
+      "id": "trough",
+      "type": "trough",
+      "profile": "legacy_trough_v1",
+      "placement": {
+        "x": {
+          "value": 9.25,
+          "source": "placeholder",
+          "note": "migrated from v1 x; placeholder until confirmed"
+        },
+        "y": {
+          "value": 2,
+          "source": "placeholder",
+          "note": "migrated from v1 y; placeholder until confirmed"
+        },
+        "rotation": {
+          "value": 0,
+          "source": "placeholder",
+          "note": "v1 had no rotation; placeholder until confirmed"
+        },
+        "face": "top",
+        "mirror": false
+      },
+      "switches": [
+        21,
+        22,
+        23
+      ],
+      "coil": 20,
+      "pulseMs": 25
+    },
+    {
+      "id": "start",
+      "type": "button",
+      "profile": "legacy_button_v1",
+      "tag": "start",
+      "switch": 30
+    }
+  ],
+  "rules": [
+    {
+      "id": "bumper_1_score",
+      "when": "bumper_1",
+      "addScore": 100
+    },
+    {
+      "id": "bumper_2_score",
+      "when": "bumper_2",
+      "addScore": 100
+    },
+    {
+      "id": "bumper_3_score",
+      "when": "bumper_3",
+      "addScore": 100
+    }
+  ],
+  "initialState": {
+    "activeSwitches": [
+      "trough_1",
+      "trough_2",
+      "trough_3"
+    ]
+  }
+}
