@@ -44,6 +44,8 @@ bad('negative playfield width', (m) => { m.playfield.width = -1; }, /Playfield w
 bad('zero playfield length', (m) => { m.playfield.length = 0; }, /Playfield length must be a positive finite number/);
 bad('non-numeric playfield width', (m) => { m.playfield.width = '20.25'; }, /Playfield width must be a positive finite number/);
 bad('infinite playfield length', (m) => { m.playfield.length = Infinity; }, /Playfield length must be a positive finite number/);
+bad('playfield width over 120 inches', (m) => { m.playfield.width = 120.1; }, /Playfield width must be at most 120 inches/);
+bad('playfield length over 120 inches', (m) => { m.playfield.length = 121; }, /Playfield length must be at most 120 inches/);
 
 bad('null part', (m) => { m.parts[2] = null; }, /must be an object/);
 bad('non-object part', (m) => { m.parts[2] = 'bumper'; }, /must be an object/);
@@ -90,9 +92,10 @@ bad('non-integer coil number', (m) => { byId(m, 'bumper_1').coil = 1.5; }, /bad 
 bad('duplicate light number', (m) => { byId(m, 'bumper_2').light = 1; }, /light 1 already used by bumper_1/);
 bad('negative light number', (m) => { byId(m, 'bumper_1').light = -1; }, /bad light number -1/);
 
-bad('negative coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = -5; }, /pulseMs must be between/);
-bad('zero coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = 0; }, /pulseMs must be between/);
-bad('too-large coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = 1001; }, /pulseMs must be between/);
+bad('negative coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = -5; }, /pulseMs must be a whole number between/);
+bad('zero coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = 0; }, /pulseMs must be a whole number between/);
+bad('too-large coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = 1001; }, /pulseMs must be a whole number between/);
+bad('fractional coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = 20.5; }, /pulseMs must be a whole number between/);
 bad('non-numeric coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = '20'; }, /pulseMs must be a finite number/);
 bad('infinite coil pulse', (m) => { byId(m, 'bumper_1').pulseMs = Infinity; }, /pulseMs must be a finite number/);
 
@@ -130,3 +133,13 @@ bad('unsafe balls per game', (m) => { m.game.ballsPerGame = Number.MAX_SAFE_INTE
 bad('non-numeric balls installed', (m) => { m.game.ballsInstalled = '3'; }, /game.ballsInstalled must be a positive safe integer/);
 bad('zero balls installed', (m) => { m.game.ballsInstalled = 0; }, /game.ballsInstalled must be a positive safe integer/);
 bad('negative balls installed', (m) => { m.game.ballsInstalled = -1; }, /game.ballsInstalled must be a positive safe integer/);
+
+test('playfield at the 120 inch limit and whole-number pulse bounds are accepted', () => {
+  const m = table();
+  m.playfield.width = 120;
+  m.playfield.length = 120;
+  byId(m, 'bumper_1').pulseMs = 1000;
+  byId(m, 'bumper_2').pulseMs = 1;
+  const { errors } = validate(m);
+  assert.deepEqual(errors, []);
+});

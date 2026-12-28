@@ -6,6 +6,7 @@ import { inch } from '../util.js';
 export const BALL_DIAMETER = 1.0625; // 1-1/16"
 export const MIN_PULSE_MS = 1;
 export const MAX_PULSE_MS = 1000; // Syntax bound only, not a hardware rating.
+export const MAX_PLAYFIELD_IN = 120; // 10'-0"
 
 /** Every switch in the machine: { id, number, tags }. Ids are stable; numbers are wiring. */
 export function switchList(m) {
@@ -54,7 +55,9 @@ export function validate(m) {
     return { errors, warnings };
   }
   if (!isNum(m.playfield.width) || m.playfield.width <= 0) errors.push('Playfield width must be a positive finite number');
+  else if (m.playfield.width > MAX_PLAYFIELD_IN) errors.push(`Playfield width must be at most ${MAX_PLAYFIELD_IN} inches (10'-0")`);
   if (!isNum(m.playfield.length) || m.playfield.length <= 0) errors.push('Playfield length must be a positive finite number');
+  else if (m.playfield.length > MAX_PLAYFIELD_IN) errors.push(`Playfield length must be at most ${MAX_PLAYFIELD_IN} inches (10'-0")`);
   for (const k of ['ballsPerGame', 'ballsInstalled']) {
     if (!isInt(m.game[k]) || m.game[k] <= 0) errors.push(`game.${k} must be a positive safe integer`);
   }
@@ -86,8 +89,8 @@ export function validate(m) {
       if (p[k] === undefined) continue;
       if (!isNum(p[k])) { errors.push(`${id}: ${k} must be a finite number`); continue; }
       if (POSITIVE.includes(k) && p[k] <= 0) errors.push(`${id}: ${k} must be more than zero`);
-      if (k === 'pulseMs' && (p[k] < MIN_PULSE_MS || p[k] > MAX_PULSE_MS)) {
-        errors.push(`${id}: pulseMs must be between ${MIN_PULSE_MS} and ${MAX_PULSE_MS} ms`);
+      if (k === 'pulseMs' && (!Number.isSafeInteger(p[k]) || p[k] < MIN_PULSE_MS || p[k] > MAX_PULSE_MS)) {
+        errors.push(`${id}: pulseMs must be a whole number between ${MIN_PULSE_MS} and ${MAX_PULSE_MS} ms`);
       }
     }
     if (p.x !== undefined && isNum(p.x) && isNum(p.y) && pfW !== null && pfL !== null) {

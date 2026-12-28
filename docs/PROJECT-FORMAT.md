@@ -34,8 +34,8 @@ A machine needs exactly one plunger, one trough and a button tagged `start`.
 Validation is fail-closed: malformed entries return errors instead of throwing, and any error blocks MPF export.
 
 - Every part and rule must be an object; `parts`, `rules`, `trough.switches` and `initialState.activeSwitches` must be arrays of the expected element types.
-- Playfield dimensions must be positive finite numbers. `x`, `y` and `restAngle` must be finite numbers; `diameter`, `batLength`, `laneWidth` and `drainWidth` must be finite and greater than zero.
-- `pulseMs` must be a finite number from 1 to 1000 ms. This is a configuration syntax bound, not a hardware rating.
+- Playfield dimensions must be positive finite numbers of at most 120 inches (10'-0"). `x`, `y` and `restAngle` must be finite numbers; `diameter`, `batLength`, `laneWidth` and `drainWidth` must be finite and greater than zero.
+- `pulseMs` must be a whole number from 1 to 1000 ms. This is a configuration syntax bound, not a hardware rating.
 - `addScore` and channel numbers (switch, coil, light) must be nonnegative safe integers. Numbers must be unique within switch, coil and light kinds.
 - `game.ballsPerGame` and `game.ballsInstalled` must be positive safe integers.
 
