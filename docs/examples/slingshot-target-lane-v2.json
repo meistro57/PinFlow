@@ -10,20 +10,16 @@
       "kind": "rect",
       "width": {
         "value": 20.25,
-        "source": "placeholder",
-        "note": "design dimension placeholder"
+        "source": "design",
+        "note": "board outline chosen by Mark"
       },
       "length": {
         "value": 42,
-        "source": "placeholder",
-        "note": "design dimension placeholder"
+        "source": "design",
+        "note": "board outline chosen by Mark"
       }
     },
-    "thickness": {
-      "value": 0.5,
-      "source": "placeholder",
-      "note": "design thickness placeholder; measure before fabrication"
-    }
+    "thickness": null
   },
   "game": {
     "ballsPerGame": 3,
@@ -34,6 +30,7 @@
       "bumper_standard_3in": {
         "type": "bumper",
         "label": "Standard 3 in bumper",
+        "make": "purchased",
         "origin": "center",
         "mpf": {
           "export": "supported"
@@ -48,7 +45,7 @@
           "diameter": {
             "value": 3,
             "source": "placeholder",
-            "note": "example profile placeholder"
+            "note": "purchased part geometry placeholder; use datasheet or measured before fabrication"
           }
         },
         "mounting": {
@@ -58,48 +55,38 @@
               "x": {
                 "value": -1,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
               "y": {
                 "value": 0,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
               "diameter": {
                 "value": 0.15,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
-              "kind": "through",
-              "depth": {
-                "value": 0.5,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
-              }
+              "kind": "through"
             },
             {
               "id": "mount_r",
               "x": {
                 "value": 1,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
               "y": {
                 "value": 0,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
               "diameter": {
                 "value": 0.15,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
-              "kind": "through",
-              "depth": {
-                "value": 0.5,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
-              }
+              "kind": "through"
             }
           ],
           "cutouts": []
@@ -113,7 +100,7 @@
                 "diameter": {
                   "value": 4,
                   "source": "placeholder",
-                  "note": "example ball clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 }
               },
               "reason": "placeholder ball/mechanism clearance"
@@ -127,6 +114,7 @@
       "flipper_standard_3in": {
         "type": "flipper",
         "label": "Standard 3 in flipper",
+        "make": "purchased",
         "origin": "pivot",
         "mpf": {
           "export": "supported"
@@ -137,17 +125,57 @@
           "light": false
         },
         "footprint": {
-          "shape": "rect",
-          "width": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "example bat footprint placeholder"
-          },
-          "length": {
-            "value": 0.5,
-            "source": "placeholder",
-            "note": "example bat footprint placeholder"
-          }
+          "shape": "polygon",
+          "points": [
+            {
+              "x": {
+                "value": 2.473076,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              },
+              "y": {
+                "value": -1.716506,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              }
+            },
+            {
+              "x": {
+                "value": 2.723076,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              },
+              "y": {
+                "value": -1.283494,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              }
+            },
+            {
+              "x": {
+                "value": 0.125,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              },
+              "y": {
+                "value": 0.216506,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              }
+            },
+            {
+              "x": {
+                "value": -0.125,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              },
+              "y": {
+                "value": -0.216506,
+                "source": "placeholder",
+                "note": "bat at rest starting at the pivot; purchased part placeholder"
+              }
+            }
+          ]
         },
         "mounting": {
           "holes": [
@@ -156,24 +184,19 @@
               "x": {
                 "value": 0,
                 "source": "placeholder",
-                "note": "example pivot mounting placeholder"
+                "note": "purchased part pivot mounting placeholder"
               },
               "y": {
                 "value": 0,
                 "source": "placeholder",
-                "note": "example pivot mounting placeholder"
+                "note": "purchased part pivot mounting placeholder"
               },
               "diameter": {
                 "value": 0.25,
                 "source": "placeholder",
-                "note": "example pivot mounting placeholder"
+                "note": "purchased part pivot mounting placeholder"
               },
-              "kind": "through",
-              "depth": {
-                "value": 0.5,
-                "source": "placeholder",
-                "note": "example pivot mounting placeholder"
-              }
+              "kind": "through"
             }
           ],
           "cutouts": []
@@ -187,12 +210,22 @@
                 "width": {
                   "value": 3,
                   "source": "placeholder",
-                  "note": "example clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 },
                 "length": {
                   "value": 1,
                   "source": "placeholder",
-                  "note": "example clearance placeholder"
+                  "note": "purchased part clearance placeholder"
+                },
+                "x": {
+                  "value": 0.75,
+                  "source": "placeholder",
+                  "note": "purchased part clearance placeholder"
+                },
+                "y": {
+                  "value": -0.4,
+                  "source": "placeholder",
+                  "note": "purchased part clearance placeholder"
                 }
               },
               "reason": "placeholder bat clearance"
@@ -216,23 +249,24 @@
           "restAngle": {
             "value": -30,
             "source": "placeholder",
-            "note": "example rest angle placeholder"
+            "note": "purchased part rest angle placeholder"
           },
           "raisedAngle": {
             "value": 30,
             "source": "placeholder",
-            "note": "example raised angle placeholder"
+            "note": "purchased part raised angle placeholder"
           },
           "radius": {
             "value": 3,
             "source": "placeholder",
-            "note": "example bat radius placeholder"
+            "note": "purchased part radius placeholder"
           }
         }
       },
       "plunger_standard": {
         "type": "plunger",
         "label": "Standard plunger",
+        "make": "purchased",
         "origin": "reference",
         "mpf": {
           "export": "supported"
@@ -247,18 +281,15 @@
           "width": {
             "value": 1.5,
             "source": "placeholder",
-            "note": "example lane footprint placeholder"
+            "note": "purchased part footprint placeholder"
           },
           "length": {
             "value": 1,
             "source": "placeholder",
-            "note": "example lane footprint placeholder"
+            "note": "purchased part footprint placeholder"
           }
         },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
+        "mounting": null,
         "clearance": {
           "shapes": [
             {
@@ -268,25 +299,24 @@
                 "width": {
                   "value": 1.5,
                   "source": "placeholder",
-                  "note": "example clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 },
                 "length": {
                   "value": 4,
                   "source": "placeholder",
-                  "note": "example clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 }
               },
               "reason": "placeholder lane clearance"
             }
           ]
         },
-        "movingEnvelope": {
-          "kind": "none"
-        }
+        "movingEnvelope": null
       },
       "trough_standard_3ball": {
         "type": "trough",
         "label": "3-ball trough",
+        "make": "purchased",
         "origin": "reference",
         "mpf": {
           "export": "supported"
@@ -301,28 +331,22 @@
           "width": {
             "value": 5,
             "source": "placeholder",
-            "note": "example trough footprint placeholder"
+            "note": "purchased part footprint placeholder"
           },
           "length": {
             "value": 2,
             "source": "placeholder",
-            "note": "example trough footprint placeholder"
+            "note": "purchased part footprint placeholder"
           }
         },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
-        "clearance": {
-          "shapes": []
-        },
-        "movingEnvelope": {
-          "kind": "none"
-        }
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
       },
       "start_button_standard": {
         "type": "button",
         "label": "Start button",
+        "make": "purchased",
         "origin": "center",
         "mpf": {
           "export": "supported"
@@ -337,16 +361,11 @@
           "diameter": {
             "value": 1,
             "source": "placeholder",
-            "note": "example button footprint placeholder"
+            "note": "purchased part footprint placeholder"
           }
         },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
-        "clearance": {
-          "shapes": []
-        },
+        "mounting": null,
+        "clearance": null,
         "movingEnvelope": {
           "kind": "none"
         }
@@ -354,10 +373,10 @@
       "slingshot_standard": {
         "type": "slingshot",
         "label": "Standard slingshot",
+        "make": "custom",
         "origin": "mounting_center",
         "mpf": {
-          "export": "unsupported",
-          "reason": "slingshot MPF mapping is not implemented in the v2 design"
+          "export": "supported"
         },
         "capabilities": {
           "switch": true,
@@ -370,37 +389,37 @@
             {
               "x": {
                 "value": -1.5,
-                "source": "placeholder",
-                "note": "example slingshot footprint placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
               "y": {
                 "value": -1,
-                "source": "placeholder",
-                "note": "example slingshot footprint placeholder"
-              }
-            },
-            {
-              "x": {
-                "value": 1.5,
-                "source": "placeholder",
-                "note": "example slingshot footprint placeholder"
-              },
-              "y": {
-                "value": -1,
-                "source": "placeholder",
-                "note": "example slingshot footprint placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               }
             },
             {
               "x": {
                 "value": 0,
-                "source": "placeholder",
-                "note": "example slingshot footprint placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
               "y": {
                 "value": 1.5,
-                "source": "placeholder",
-                "note": "example slingshot footprint placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
+              }
+            },
+            {
+              "x": {
+                "value": 1.5,
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
+              },
+              "y": {
+                "value": -1,
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               }
             }
           ]
@@ -411,49 +430,39 @@
               "id": "mount_left",
               "x": {
                 "value": -1.1,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
               "y": {
                 "value": -0.6,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
               "diameter": {
                 "value": 0.15,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
-              "kind": "through",
-              "depth": {
-                "value": 0.5,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
-              }
+              "kind": "through"
             },
             {
               "id": "mount_right",
               "x": {
                 "value": 1.1,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
               "y": {
                 "value": -0.6,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
               "diameter": {
                 "value": 0.15,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
+                "source": "design",
+                "note": "custom dimension chosen by Mark"
               },
-              "kind": "through",
-              "depth": {
-                "value": 0.5,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
-              }
+              "kind": "through"
             }
           ],
           "cutouts": []
@@ -466,25 +475,23 @@
                 "shape": "circle",
                 "diameter": {
                   "value": 4,
-                  "source": "placeholder",
-                  "note": "example slingshot clearance placeholder"
+                  "source": "design",
+                  "note": "custom dimension chosen by Mark"
                 }
               },
               "reason": "placeholder rubber/mechanism clearance"
             }
           ]
         },
-        "movingEnvelope": {
-          "kind": "none"
-        }
+        "movingEnvelope": null
       },
       "standup_target_standard": {
         "type": "target",
         "label": "Standard standup target",
+        "make": "purchased",
         "origin": "reference",
         "mpf": {
-          "export": "unsupported",
-          "reason": "target MPF mapping is not implemented in the v2 design"
+          "export": "supported"
         },
         "capabilities": {
           "switch": true,
@@ -496,12 +503,12 @@
           "width": {
             "value": 1,
             "source": "placeholder",
-            "note": "example target footprint placeholder"
+            "note": "purchased part footprint placeholder"
           },
           "length": {
             "value": 0.5,
             "source": "placeholder",
-            "note": "example target footprint placeholder"
+            "note": "purchased part footprint placeholder"
           }
         },
         "mounting": {
@@ -511,24 +518,19 @@
               "x": {
                 "value": 0,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
               "y": {
                 "value": 0,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
               "diameter": {
                 "value": 0.15,
                 "source": "placeholder",
-                "note": "example mounting placeholder"
+                "note": "purchased part mounting placeholder"
               },
-              "kind": "through",
-              "depth": {
-                "value": 0.5,
-                "source": "placeholder",
-                "note": "example mounting placeholder"
-              }
+              "kind": "through"
             }
           ],
           "cutouts": []
@@ -542,12 +544,12 @@
                 "width": {
                   "value": 1,
                   "source": "placeholder",
-                  "note": "example target clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 },
                 "length": {
                   "value": 1.5,
                   "source": "placeholder",
-                  "note": "example target clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 }
               },
               "reason": "placeholder target clearance"
@@ -561,10 +563,10 @@
       "rollover_lane_standard": {
         "type": "rollover",
         "label": "Standard rollover lane",
+        "make": "purchased",
         "origin": "reference",
         "mpf": {
-          "export": "unsupported",
-          "reason": "rollover lane MPF mapping is not implemented in the v2 design"
+          "export": "supported"
         },
         "capabilities": {
           "switch": true,
@@ -576,18 +578,15 @@
           "width": {
             "value": 1.5,
             "source": "placeholder",
-            "note": "example rollover footprint placeholder"
+            "note": "purchased part footprint placeholder"
           },
           "length": {
             "value": 4,
             "source": "placeholder",
-            "note": "example rollover footprint placeholder"
+            "note": "purchased part footprint placeholder"
           }
         },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
+        "mounting": null,
         "clearance": {
           "shapes": [
             {
@@ -597,12 +596,12 @@
                 "width": {
                   "value": 1.5,
                   "source": "placeholder",
-                  "note": "example rollover clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 },
                 "length": {
                   "value": 4,
                   "source": "placeholder",
-                  "note": "example clearance placeholder"
+                  "note": "purchased part clearance placeholder"
                 }
               },
               "reason": "placeholder ball passage clearance"
@@ -624,20 +623,21 @@
       "placement": {
         "x": {
           "value": 5.875,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 8.5,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 1,
       "mainCoil": 1,
@@ -652,20 +652,21 @@
       "placement": {
         "x": {
           "value": 12.625,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 8.5,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": true
       },
       "switch": 2,
       "mainCoil": 3,
@@ -679,20 +680,21 @@
       "placement": {
         "x": {
           "value": 9.25,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 30,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 10,
       "coil": 10,
@@ -706,20 +708,21 @@
       "placement": {
         "x": {
           "value": 4.5,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 13,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": -20,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 11,
       "coil": 11,
@@ -732,20 +735,21 @@
       "placement": {
         "x": {
           "value": 15.75,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 13,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 20,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 12,
       "coil": 12,
@@ -758,20 +762,21 @@
       "placement": {
         "x": {
           "value": 6,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 22,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 13
     },
@@ -782,20 +787,21 @@
       "placement": {
         "x": {
           "value": 14.25,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 22,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 14
     },
@@ -806,20 +812,21 @@
       "placement": {
         "x": {
           "value": 9.25,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 38,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 15,
       "light": 2
@@ -831,20 +838,21 @@
       "placement": {
         "x": {
           "value": 19.25,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 4,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switch": 20
     },
@@ -855,20 +863,21 @@
       "placement": {
         "x": {
           "value": 9.25,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "y": {
           "value": 2,
-          "source": "placeholder",
-          "note": "design placement placeholder"
+          "source": "design",
+          "note": "placement chosen by Mark"
         },
         "rotation": {
           "value": 0,
-          "source": "placeholder",
-          "note": "design rotation placeholder"
+          "source": "design",
+          "note": "rotation chosen by Mark"
         },
-        "face": "top"
+        "face": "top",
+        "mirror": false
       },
       "switches": [
         21,

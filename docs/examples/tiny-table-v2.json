@@ -11,19 +11,15 @@
       "width": {
         "value": 20.25,
         "source": "placeholder",
-        "note": "migrated from v1 playfield.width; provenance unknown"
+        "note": "migrated from v1 playfield.width; placeholder until confirmed"
       },
       "length": {
         "value": 42,
         "source": "placeholder",
-        "note": "migrated from v1 playfield.length; provenance unknown"
+        "note": "migrated from v1 playfield.length; placeholder until confirmed"
       }
     },
-    "thickness": {
-      "value": 0.5,
-      "source": "placeholder",
-      "note": "v1 had no board thickness; placeholder assumed value; verify before fabrication"
-    }
+    "thickness": null
   },
   "game": {
     "ballsPerGame": 3,
@@ -34,6 +30,7 @@
       "legacy_bumper_v1": {
         "type": "bumper",
         "label": "Legacy v1 bumper",
+        "make": "purchased",
         "origin": "center",
         "mpf": {
           "export": "supported"
@@ -46,38 +43,19 @@
         "footprint": {
           "shape": "circle",
           "diameter": {
-            "value": 1,
+            "value": 3,
             "source": "placeholder",
-            "note": "legacy v1 profile placeholder; per-part overrides carry migrated dimensions"
+            "note": "migrated from v1 diameter; placeholder until confirmed"
           }
         },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
-        "clearance": {
-          "shapes": [
-            {
-              "id": "ball_clearance",
-              "shape": {
-                "shape": "circle",
-                "diameter": {
-                  "value": 2,
-                  "source": "placeholder",
-                  "note": "legacy v1 clearance placeholder"
-                }
-              },
-              "reason": "placeholder ball/mechanism clearance"
-            }
-          ]
-        },
-        "movingEnvelope": {
-          "kind": "none"
-        }
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
       },
       "legacy_flipper_v1": {
         "type": "flipper",
         "label": "Legacy v1 flipper",
+        "make": "purchased",
         "origin": "pivot",
         "mpf": {
           "export": "supported"
@@ -87,98 +65,40 @@
           "coil": true,
           "light": false
         },
-        "footprint": {
-          "shape": "rect",
-          "width": {
-            "value": 1,
-            "source": "placeholder",
-            "note": "legacy v1 profile placeholder"
-          },
-          "length": {
-            "value": 1,
-            "source": "placeholder",
-            "note": "legacy v1 profile placeholder"
-          }
-        },
-        "mounting": {
-          "holes": [
-            {
-              "id": "pivot",
-              "x": {
-                "value": 0,
-                "source": "placeholder",
-                "note": "legacy v1 pivot hole placeholder"
-              },
-              "y": {
-                "value": 0,
-                "source": "placeholder",
-                "note": "legacy v1 pivot hole placeholder"
-              },
-              "diameter": {
-                "value": 1,
-                "source": "placeholder",
-                "note": "legacy v1 pivot hole placeholder"
-              },
-              "kind": "through"
-            }
-          ],
-          "cutouts": []
-        },
-        "clearance": {
-          "shapes": [
-            {
-              "id": "bat_clearance",
-              "shape": {
-                "shape": "rect",
-                "width": {
-                  "value": 1,
-                  "source": "placeholder",
-                  "note": "legacy v1 clearance placeholder"
-                },
-                "length": {
-                  "value": 1,
-                  "source": "placeholder",
-                  "note": "legacy v1 clearance placeholder"
-                }
-              },
-              "reason": "placeholder bat clearance"
-            }
-          ]
-        },
+        "footprint": null,
+        "mounting": null,
+        "clearance": null,
         "movingEnvelope": {
           "kind": "sweep",
           "pivot": {
             "x": {
               "value": 0,
               "source": "placeholder",
-              "note": "legacy v1 placeholder"
+              "note": "profile pivot at origin; placeholder"
             },
             "y": {
               "value": 0,
               "source": "placeholder",
-              "note": "legacy v1 placeholder"
+              "note": "profile pivot at origin; placeholder"
             }
           },
           "restAngle": {
-            "value": 0,
+            "value": -30,
             "source": "placeholder",
-            "note": "legacy v1 placeholder"
+            "note": "migrated from v1 restAngle; placeholder until confirmed"
           },
-          "raisedAngle": {
-            "value": 0,
-            "source": "placeholder",
-            "note": "legacy v1 placeholder"
-          },
+          "raisedAngle": null,
           "radius": {
-            "value": 1,
+            "value": 3,
             "source": "placeholder",
-            "note": "legacy v1 placeholder"
+            "note": "migrated from v1 batLength; placeholder until confirmed"
           }
         }
       },
       "legacy_plunger_v1": {
         "type": "plunger",
         "label": "Legacy v1 plunger",
+        "make": "purchased",
         "origin": "reference",
         "mpf": {
           "export": "supported"
@@ -191,48 +111,20 @@
         "footprint": {
           "shape": "rect",
           "width": {
-            "value": 1,
+            "value": 1.5,
             "source": "placeholder",
-            "note": "legacy v1 profile placeholder"
+            "note": "width migrated from v1 laneWidth; length unknown; placeholder until confirmed"
           },
-          "length": {
-            "value": 1,
-            "source": "placeholder",
-            "note": "legacy v1 profile placeholder"
-          }
+          "length": null
         },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
-        "clearance": {
-          "shapes": [
-            {
-              "id": "lane_clearance",
-              "shape": {
-                "shape": "rect",
-                "width": {
-                  "value": 1,
-                  "source": "placeholder",
-                  "note": "legacy v1 clearance placeholder"
-                },
-                "length": {
-                  "value": 1,
-                  "source": "placeholder",
-                  "note": "legacy v1 clearance placeholder"
-                }
-              },
-              "reason": "placeholder lane clearance"
-            }
-          ]
-        },
-        "movingEnvelope": {
-          "kind": "none"
-        }
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
       },
       "legacy_trough_v1": {
         "type": "trough",
         "label": "Legacy v1 trough",
+        "make": "purchased",
         "origin": "reference",
         "mpf": {
           "export": "supported"
@@ -245,30 +137,20 @@
         "footprint": {
           "shape": "rect",
           "width": {
-            "value": 1,
+            "value": 5,
             "source": "placeholder",
-            "note": "legacy v1 profile placeholder"
+            "note": "width migrated from v1 drainWidth; length unknown; placeholder until confirmed"
           },
-          "length": {
-            "value": 1,
-            "source": "placeholder",
-            "note": "legacy v1 profile placeholder"
-          }
+          "length": null
         },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
-        "clearance": {
-          "shapes": []
-        },
-        "movingEnvelope": {
-          "kind": "none"
-        }
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
       },
       "legacy_button_v1": {
         "type": "button",
         "label": "Legacy v1 button",
+        "make": "purchased",
         "origin": "center",
         "mpf": {
           "export": "supported"
@@ -278,24 +160,10 @@
           "coil": false,
           "light": false
         },
-        "footprint": {
-          "shape": "circle",
-          "diameter": {
-            "value": 1,
-            "source": "placeholder",
-            "note": "legacy v1 button footprint placeholder (v1 had no button geometry)"
-          }
-        },
-        "mounting": {
-          "holes": [],
-          "cutouts": []
-        },
-        "clearance": {
-          "shapes": []
-        },
-        "movingEnvelope": {
-          "kind": "none"
-        }
+        "footprint": null,
+        "mounting": null,
+        "clearance": null,
+        "movingEnvelope": null
       }
     }
   },
@@ -309,64 +177,20 @@
         "x": {
           "value": 5.875,
           "source": "placeholder",
-          "note": "migrated from v1 x"
+          "note": "migrated from v1 x; placeholder until confirmed"
         },
         "y": {
           "value": 8.5,
           "source": "placeholder",
-          "note": "migrated from v1 y"
+          "note": "migrated from v1 y; placeholder until confirmed"
         },
         "rotation": {
           "value": 0,
           "source": "placeholder",
-          "note": "v1 had no explicit rotation; placeholder"
+          "note": "v1 had no rotation; placeholder until confirmed"
         },
-        "face": "top"
-      },
-      "overrides": {
-        "footprint": {
-          "shape": "rect",
-          "width": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "migrated from v1 batLength"
-          },
-          "length": {
-            "value": 0.5,
-            "source": "placeholder",
-            "note": "v1 had no bat width; placeholder"
-          }
-        },
-        "movingEnvelope": {
-          "kind": "sweep",
-          "pivot": {
-            "x": {
-              "value": 0,
-              "source": "placeholder",
-              "note": "profile pivot placeholder"
-            },
-            "y": {
-              "value": 0,
-              "source": "placeholder",
-              "note": "profile pivot placeholder"
-            }
-          },
-          "restAngle": {
-            "value": -30,
-            "source": "placeholder",
-            "note": "migrated from v1 restAngle"
-          },
-          "raisedAngle": {
-            "value": 30,
-            "source": "placeholder",
-            "note": "v1 had no raised angle; placeholder"
-          },
-          "radius": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "migrated from v1 batLength"
-          }
-        }
+        "face": "top",
+        "mirror": false
       },
       "switch": 1,
       "mainCoil": 1,
@@ -382,64 +206,20 @@
         "x": {
           "value": 12.625,
           "source": "placeholder",
-          "note": "migrated from v1 x"
+          "note": "migrated from v1 x; placeholder until confirmed"
         },
         "y": {
           "value": 8.5,
           "source": "placeholder",
-          "note": "migrated from v1 y"
+          "note": "migrated from v1 y; placeholder until confirmed"
         },
         "rotation": {
           "value": 0,
           "source": "placeholder",
-          "note": "v1 had no explicit rotation; placeholder"
+          "note": "v1 had no rotation; placeholder until confirmed"
         },
-        "face": "top"
-      },
-      "overrides": {
-        "footprint": {
-          "shape": "rect",
-          "width": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "migrated from v1 batLength"
-          },
-          "length": {
-            "value": 0.5,
-            "source": "placeholder",
-            "note": "v1 had no bat width; placeholder"
-          }
-        },
-        "movingEnvelope": {
-          "kind": "sweep",
-          "pivot": {
-            "x": {
-              "value": 0,
-              "source": "placeholder",
-              "note": "profile pivot placeholder"
-            },
-            "y": {
-              "value": 0,
-              "source": "placeholder",
-              "note": "profile pivot placeholder"
-            }
-          },
-          "restAngle": {
-            "value": -30,
-            "source": "placeholder",
-            "note": "migrated from v1 restAngle"
-          },
-          "raisedAngle": {
-            "value": 30,
-            "source": "placeholder",
-            "note": "v1 had no raised angle; placeholder"
-          },
-          "radius": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "migrated from v1 batLength"
-          }
-        }
+        "face": "top",
+        "mirror": true
       },
       "switch": 2,
       "mainCoil": 3,
@@ -454,29 +234,20 @@
         "x": {
           "value": 6,
           "source": "placeholder",
-          "note": "migrated from v1 x"
+          "note": "migrated from v1 x; placeholder until confirmed"
         },
         "y": {
           "value": 30,
           "source": "placeholder",
-          "note": "migrated from v1 y"
+          "note": "migrated from v1 y; placeholder until confirmed"
         },
         "rotation": {
           "value": 0,
           "source": "placeholder",
-          "note": "v1 had no explicit rotation; placeholder"
+          "note": "v1 had no rotation; placeholder until confirmed"
         },
-        "face": "top"
-      },
-      "overrides": {
-        "footprint": {
-          "shape": "circle",
-          "diameter": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "migrated from v1 diameter"
-          }
-        }
+        "face": "top",
+        "mirror": false
       },
       "switch": 10,
       "coil": 10,
@@ -491,29 +262,20 @@
         "x": {
           "value": 12.5,
           "source": "placeholder",
-          "note": "migrated from v1 x"
+          "note": "migrated from v1 x; placeholder until confirmed"
         },
         "y": {
           "value": 30,
           "source": "placeholder",
-          "note": "migrated from v1 y"
+          "note": "migrated from v1 y; placeholder until confirmed"
         },
         "rotation": {
           "value": 0,
           "source": "placeholder",
-          "note": "v1 had no explicit rotation; placeholder"
+          "note": "v1 had no rotation; placeholder until confirmed"
         },
-        "face": "top"
-      },
-      "overrides": {
-        "footprint": {
-          "shape": "circle",
-          "diameter": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "migrated from v1 diameter"
-          }
-        }
+        "face": "top",
+        "mirror": false
       },
       "switch": 11,
       "coil": 11,
@@ -528,29 +290,20 @@
         "x": {
           "value": 9.25,
           "source": "placeholder",
-          "note": "migrated from v1 x"
+          "note": "migrated from v1 x; placeholder until confirmed"
         },
         "y": {
           "value": 25,
           "source": "placeholder",
-          "note": "migrated from v1 y"
+          "note": "migrated from v1 y; placeholder until confirmed"
         },
         "rotation": {
           "value": 0,
           "source": "placeholder",
-          "note": "v1 had no explicit rotation; placeholder"
+          "note": "v1 had no rotation; placeholder until confirmed"
         },
-        "face": "top"
-      },
-      "overrides": {
-        "footprint": {
-          "shape": "circle",
-          "diameter": {
-            "value": 3,
-            "source": "placeholder",
-            "note": "migrated from v1 diameter"
-          }
-        }
+        "face": "top",
+        "mirror": false
       },
       "switch": 12,
       "coil": 12,
@@ -565,34 +318,20 @@
         "x": {
           "value": 19.25,
           "source": "placeholder",
-          "note": "migrated from v1 x"
+          "note": "migrated from v1 x; placeholder until confirmed"
         },
         "y": {
           "value": 4,
           "source": "placeholder",
-          "note": "migrated from v1 y"
+          "note": "migrated from v1 y; placeholder until confirmed"
         },
         "rotation": {
           "value": 0,
           "source": "placeholder",
-          "note": "v1 had no explicit rotation; placeholder"
+          "note": "v1 had no rotation; placeholder until confirmed"
         },
-        "face": "top"
-      },
-      "overrides": {
-        "footprint": {
-          "shape": "rect",
-          "width": {
-            "value": 1.5,
-            "source": "placeholder",
-            "note": "migrated from v1 laneWidth"
-          },
-          "length": {
-            "value": 1,
-            "source": "placeholder",
-            "note": "v1 had no plunger length; placeholder"
-          }
-        }
+        "face": "top",
+        "mirror": false
       },
       "switch": 20
     },
@@ -604,34 +343,20 @@
         "x": {
           "value": 9.25,
           "source": "placeholder",
-          "note": "migrated from v1 x"
+          "note": "migrated from v1 x; placeholder until confirmed"
         },
         "y": {
           "value": 2,
           "source": "placeholder",
-          "note": "migrated from v1 y"
+          "note": "migrated from v1 y; placeholder until confirmed"
         },
         "rotation": {
           "value": 0,
           "source": "placeholder",
-          "note": "v1 had no explicit rotation; placeholder"
+          "note": "v1 had no rotation; placeholder until confirmed"
         },
-        "face": "top"
-      },
-      "overrides": {
-        "footprint": {
-          "shape": "rect",
-          "width": {
-            "value": 5,
-            "source": "placeholder",
-            "note": "migrated from v1 drainWidth"
-          },
-          "length": {
-            "value": 2,
-            "source": "placeholder",
-            "note": "v1 had no trough length; placeholder"
-          }
-        }
+        "face": "top",
+        "mirror": false
       },
       "switches": [
         21,
