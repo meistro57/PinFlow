@@ -142,8 +142,8 @@ function checkShape(shape, path, errors) {
         errors.push(`${path}.points[${i}]: must be a point`);
         return;
       }
-      const x = checkMeasure(point.x, `${path}.points[${i}].x`, errors);
-      const y = checkMeasure(point.y, `${path}.points[${i}].y`, errors);
+      const x = checkMeasure(point.x, `${path}.points[${i}].x`, errors, { allowNull: true });
+      const y = checkMeasure(point.y, `${path}.points[${i}].y`, errors, { allowNull: true });
       if (x !== null && y !== null) points.push({ x, y });
     });
     if (points.length === shape.points.length) checkPolygonGeometry(points, `${path}.points`, errors);
@@ -739,7 +739,10 @@ function validateParts(project, profiles, boardInfo, errors, warnings) {
         const bounds = partFootprintBounds(project, part);
         if (bounds && (bounds.minX < -1e-9 || bounds.maxX > extents.width + 1e-9
           || bounds.minY < -1e-9 || bounds.maxY > extents.length + 1e-9)) off = true;
+        const originOutsidePolygon = boardInfo.outline && boardInfo.outline.kind === 'polygon'
+          && !pointInPolygonBoard(px, py, boardInfo.outline.points);
         if (off) errors.push(`${id}: off the playfield`);
+        else if (originOutsidePolygon) errors.push(`${id}: origin is outside the board outline (off the playfield)`);
       }
       if (part.type === 'flipper' && ['left', 'right'].includes(part.side)) {
         const mirrored = part.placement.mirror === true;

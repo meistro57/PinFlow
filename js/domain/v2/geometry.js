@@ -180,3 +180,57 @@ export function sweepTip(envelope, placement = {}) {
   const radians = angle * Math.PI / 180;
   return localToBoard({ x: px + radius * Math.cos(radians), y: py + radius * Math.sin(radians) }, placement);
 }
+
+const hasOwn = (obj, key) => obj !== null && typeof obj === 'object' && Object.prototype.hasOwnProperty.call(obj, key);
+function shapeOffset(shape, key) {
+  return hasOwn(shape, key) ? measureValue(shape[key]) : 0;
+}
+function boundsOfPoints(points) {
+  const xs = points.map((p) => p.x);
+  const ys = points.map((p) => p.y);
+  return { minX: Math.min(...xs), maxX: Math.max(...xs), minY: Math.min(...ys), maxY: Math.max(...ys) };
+}
+
+/** Bounding box of a part's resolved footprint relative to its placement origin, including rotation and mirror. */
+export function footprintOffsetBounds(project, part) {
+  if (!part || typeof part !== 'object' || !part.placement || typeof part.placement !== 'object') return null;
+  const resolved = resolvePart(project, part);
+  const shape = resolved && resolved.footprint;
+  if (!shape || typeof shape !== 'object') return null;
+  if (measureValue(part.placement.rotation) === null) return null;
+  const zeroPlacement = { x: 0, y: 0, rotation: part.placement.rotation, mirror: part.placement.mirror === true };
+  if (shape.shape === 'circle') {
+    const diameter = measureValue(shape.diameter);
+    if (diameter === null || diameter <= 0) return null;
+    const ox = shapeOffset(shape, 'x');
+    const oy = shapeOffset(shape, 'y');
+    if (ox === null || oy === null) return null;
+    const center = localToBoard({ x: ox, y: oy }, zeroPlacement);
+    if (!center) return null;
+    const r = diameter / 2;
+    return { minX: center.x - r, maxX: center.x + r, minY: center.y - r, maxY: center.y + r };
+  }
+  if (shape.shape === 'rect') {
+    const width = measureValue(shape.width);
+    const length = measureValue(shape.length);
+    if (width === null || length === null || width <= 0 || length <= 0) return null;
+    const ox = shapeOffset(shape, 'x');
+    const oy = shapeOffset(shape, 'y');
+    if (ox === null || oy === null) return null;
+    const points = [
+      { x: ox - width / 2, y: oy - length / 2 },
+      { x: ox + width / 2, y: oy - length / 2 },
+      { x: ox + width / 2, y: oy + length / 2 },
+      { x: ox - width / 2, y: oy + length / 2 },
+    ].map((p) => localToBoard(p, zeroPlacement));
+    if (points.some((p) => !p)) return null;
+    return boundsOfPoints(points);
+  }
+  if (shape.shape === 'polygon') {
+    if (!Array.isArray(shape.points) || shape.points.length < 3) return null;
+    const points = shape.points.map((p) => localToBoard(p, zeroPlacement));
+    if (points.some((p) => !p)) return null;
+    return boundsOfPoints(points);
+  }
+  return null;
+}

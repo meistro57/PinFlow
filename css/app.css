@@ -37,6 +37,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 
 /* ---------------- top bar ---------------- */
 .topbar { height: var(--topbar); background: var(--chrome); color: var(--chrome-ink); display: flex; align-items: center; gap: 6px; padding: 0 10px 0 14px; position: relative; z-index: 30; }
+.topbar > :not(.tb-spacer) { flex: none; }
 .brand { display: flex; align-items: center; gap: 9px; font: 700 18px/1 var(--font-c); letter-spacing: .2px; margin-right: 8px; white-space: nowrap; }
 .brand img { width: 26px; height: 26px; border-radius: 6px; }
 .brand b { color: var(--accent); }
@@ -59,7 +60,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .drop button kbd { margin-left: auto; font: 500 12px var(--font-c); color: var(--ink-3); }
 .drop hr { border: 0; border-top: 1px solid var(--line); margin: 5px 4px; }
 .drop button[aria-checked=true]::after { content: '✓'; margin-left: auto; color: var(--blue); font-weight: 700; }
-.projname { margin-left: 10px; background: transparent; border: 1px solid transparent; color: var(--chrome-ink); border-radius: 6px; padding: 6px 8px; width: clamp(140px, 22vw, 320px); font-weight: 600; }
+.projname { margin-left: 10px; background: transparent; border: 1px solid transparent; color: var(--chrome-ink); border-radius: 6px; padding: 6px 8px; width: clamp(184px, 18vw, 280px); font-weight: 600; }
 .projname:hover { border-color: #3a4b58; } .projname:focus { background: var(--chrome-2); border-color: #4a5c6b; outline: none; }
 .tb-spacer { flex: 1; }
 .tbtn { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 10px; background: none; border: 0; color: var(--chrome-ink); border-radius: 6px; cursor: pointer; }
@@ -72,7 +73,6 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .codechip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 16px; border: 1px solid #3a4b58; background: none; color: var(--chrome-ink); cursor: pointer; font: 600 13px var(--font-c); }
 .codechip .dot { width: 8px; height: 8px; border-radius: 50%; background: #5cc18a; }
 .codechip.warn .dot { background: #e0a64a; } .codechip.fail .dot { background: #f07070; }
-.upgrade-btn { color: var(--accent); white-space: nowrap; }
 .pricechip { flex: none; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.05; padding: 0 12px; border-left: 1px solid #2d3f4c; margin-left: 4px; }
 .pricechip b { font: 700 17px var(--font-c); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pricechip span { font: 500 12px var(--font-c); color: var(--chrome-ink-2); }
@@ -134,6 +134,7 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
 .inp.ref { margin-top: 6px; height: 36px; }
 .refrow { grid-column: 1 / -1; }
 .v2-unplaced { border-style: solid; text-align: left; }
+.upgrade-notice { margin-top: 14px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--accent-soft); color: var(--ink-2); font-size: 13px; line-height: 1.4; }
 .inp { width: 100%; height: 40px; border: 1px solid var(--line-2); background: var(--sheet); border-radius: 8px; padding: 0 10px; font-size: 15px; }
 .inp:focus { border-color: var(--blue); outline: none; box-shadow: 0 0 0 3px var(--blue-soft); }
 .group > .btn { margin-top: 12px; }
@@ -221,12 +222,16 @@ dialog.narrow { width: min(560px, calc(100vw - 32px)); }
 .toast.show { opacity: 1; transform: translateX(-50%); }
 
 /* ---------------- responsive ---------------- */
-@media (max-width: 1500px) {
-  .brand small { display: none; }
-  .projname { width: clamp(120px, 16vw, 260px); }
+@media (max-width: 1600px) {
+  .brand small, .savestate, .issueslink { display: none; }
+  .projname { width: clamp(184px, 18vw, 260px); }
 }
-@media (max-width: 1280px) {
-  .savestate, .issueslink { display: none; }
+@media (max-width: 1320px) {
+  .menus .menu:not(.compact) { display: none; }
+  .menus .menu.compact { display: block; }
+}
+@media (max-width: 1120px) {
+  .projname { display: none; }
 }
 @media (max-width: 1180px) {
   .app { grid-template-columns: minmax(300px, 350px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
@@ -246,8 +251,9 @@ dialog.narrow { width: min(560px, calc(100vw - 32px)); }
   .pill .lbl { display: none; }
 }
 @media (max-width: 560px) {
-  .topbar { gap: 2px; padding: 0 6px 0 10px; }
-  .upgrade-btn .lbl { display: none; }
+  .topbar { gap: 1px; padding: 0 4px; }
+  .menus .menu.compact .drop { position: fixed; top: calc(var(--topbar) - 2px); left: 8px; right: 8px; min-width: 0; }
+  .topbar .tbtn { padding: 0 8px; }
   .topbar .btn.primary { padding: 0 10px; } .topbar .btn.primary .lbl, .brand small { display: none; }
   .pricechip { padding: 0 8px; }
   .pricechip b { display: none; }

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { flipperTip } from '../js/domain/machine.js';
 import {
   boardToBottom, boardToLocal, bottomToBoard, boardToRotatedBottom, rotatedBottomToBoard,
-  localToBoard, localToBoardPoints, resolvePart, resolveProfile, restoreWinding, signedArea, sweepTip,
+  footprintOffsetBounds, localToBoard, localToBoardPoints, resolvePart, resolveProfile, restoreWinding, signedArea, sweepTip,
 } from '../js/domain/v2/geometry.js';
 
 const readJson = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -102,4 +102,28 @@ test('localToBoard, boardToLocal and sweepTip return null when placement is inco
 test('resolvePart ignores inherited profile names like __proto__', () => {
   const project = { catalog: { profiles: {} }, parts: [] };
   assert.equal(resolvePart(project, { profile: '__proto__' }), null);
+});
+
+test('footprintOffsetBounds follows rotation and mirror', () => {
+  const project = {
+    catalog: { profiles: {
+      rect_part: {
+        type: 'bumper', label: 'Rect', make: 'custom', origin: 'center',
+        capabilities: { switch: true, coil: true, light: true },
+        footprint: { shape: 'rect', width: { value: 4, source: 'design' }, length: { value: 2, source: 'design' } },
+        mounting: null, clearance: null, movingEnvelope: { kind: 'none' },
+      },
+    } },
+    parts: [],
+  };
+  const part = {
+    id: 'r', type: 'bumper', profile: 'rect_part',
+    placement: {
+      x: { value: 0, source: 'design' }, y: { value: 0, source: 'design' },
+      rotation: { value: 90, source: 'design' }, mirror: true,
+    },
+  };
+  const b = footprintOffsetBounds(project, part);
+  assert.ok(Math.abs(b.minX + 1) < 1e-9 && Math.abs(b.maxX - 1) < 1e-9, JSON.stringify(b));
+  assert.ok(Math.abs(b.minY + 2) < 1e-9 && Math.abs(b.maxY - 2) < 1e-9, JSON.stringify(b));
 });

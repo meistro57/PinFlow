@@ -4,7 +4,7 @@ import { icon } from './ui/glyphs.js';
 import { MAX_PLAYFIELD_IN } from './domain/machine.js';
 import { validateProject, switchListProject, isV2 } from './domain/project.js';
 import { migrateV1 } from './domain/v2/migrate.js';
-import { boardExtents, measureValue, resolvePart, resolveProfile } from './domain/v2/geometry.js';
+import { boardExtents, footprintOffsetBounds, measureValue, resolvePart, resolveProfile } from './domain/v2/geometry.js';
 import { newBench, act } from './domain/bench.js';
 import { exportMpf } from './mpf/export.js';
 import { drawSvg, SCALE, PAD } from './draw-svg.js';
@@ -45,6 +45,10 @@ const sourceOf = (m) => (isObject(m) && typeof m.source === 'string' ? m.source 
 const measureNumber = (m) => measureValue(m);
 const designMeasure = (value) => ({ value, source: 'design' });
 const sourceTag = (m) => `<span class="src-tag" data-src-tag>${esc(sourceOf(m))}</span>`;
+const pendingSources = new Map();
+const pendingReferences = new Map();
+const pendingKey = (...parts) => parts.join('|');
+const v2PositionUnknown = (p) => !isObject(p.placement) || measureValue(p.placement.x) === null || measureValue(p.placement.y) === null;
 const sourceOptions = (selected) => MEASURE_SOURCES.map((s) => `<option value="${s}"${s === selected ? ' selected' : ''}>${s}</option>`).join('');
 const v2SourceFor = (m) => (isObject(m) && MEASURE_SOURCES.includes(m.source) ? m.source : 'placeholder');
 const LEFT_TABS = {
@@ -67,6 +71,7 @@ const savePrefs = () => { try { localStorage.setItem(PREFS_KEY, JSON.stringify(p
 function snapshot(before = deepClone(machine)) { undo.push(before); if (undo.length > 100) undo.shift(); redo = []; }
 function step(from, to) {
   if (testing || !from.length) return;
+  pendingSources.clear(); pendingReferences.clear();
   to.push(deepClone(machine)); machine = from.pop();
   if (!part()) selected = null;
   render();
@@ -112,7 +117,7 @@ function zoomView(factor, cx = null, cy = null) {
 function drawParts() {
   $('parts').innerHTML = machine.parts.map((p) => {
     const ic = p.type === 'flipper' ? 'mirror' : p.type === 'bumper' ? 'box' : p.type === 'plunger' ? 'up' : p.type === 'trough' ? 'down' : 'cursor';
-    const offBoard = isV2Machine() && !isObject(p.placement) ? '<span class="tag warn">not on board</span>' : '';
+    const offBoard = isV2Machine() && v2PositionUnknown(p) ? '<span class="tag warn">position unknown</span>' : '';
     return `<button type="button" class="part" data-pick="${esc(p.id)}" aria-pressed="${p.id === selected}"><span class="pthumb">${icon(ic)}</span><b>${esc(label(p))}</b><span class="meta"><span>${esc(p.type)}</span>${offBoard}<span class="tag">${esc(p.id)}</span></span></button>`;
   }).join('');
 }
@@ -141,7 +146,8 @@ function drawTable() {
     + `<label class="q"><span>Balls installed</span><input class="inp" data-table="ballsInstalled" type="number" min="1" step="1" value="${esc(m.game.ballsInstalled)}"></label>`
     + '</div></div><div class="group"><h3>Closed at power-up</h3><div class="chk">'
     + sw.map((s) => `<label><input type="checkbox" data-switch="${esc(s.id)}" ${active.has(s.id) ? 'checked' : ''}><span>${esc(s.id)}</span><small>S${s.number}</small></label>`).join('')
-    + '</div><p class="hint">Switch ids derive from part ids. Trough switches start closed to hold installed balls.</p></div>';
+    + '</div><p class="hint">Switch ids derive from part ids. Trough switches start closed to hold installed balls.</p></div>'
+    + '<div class="upgrade-notice" role="note"><b>Version 1 table.</b> Use <b>File &gt; Upgrade to v2…</b> to upgrade to project format v2 and the catalog tools. A v1 backup is downloaded before upgrading.</div>';
 }
 function drawSelInfo() {
   const el = $('selInfo'), p = part();
@@ -219,13 +225,19 @@ function measureAtPath(block, path) {
 function v2DimRow(part, blockName, key, name, positive) {
   const block = v2DimBlock(part, blockName);
   const measure = measureAtPath(block, key);
-  const source = v2SourceFor(measure);
-  const value = measureValue(measure);
-  const reference = isObject(measure) && typeof measure.reference === 'string' ? measure.reference : '';
+  const pendingK = pendingKey('part', part.id, blockName, key);
+  const unknown = measureValue(measure) === null;
+  const pendingSource = pendingSources.get(pendingK);
+  const source = unknown ? (pendingSource || 'placeholder') : v2SourceFor(measure);
+  const value = unknown ? null : measureValue(measure);
+  const reference = unknown
+    ? (pendingReferences.get(pendingK) || '')
+    : (isObject(measure) && typeof measure.reference === 'string' ? measure.reference : '');
+  const tagSource = unknown ? (pendingSource || 'unknown') : sourceOf(measure);
   const needRef = source === 'datasheet' || source === 'measured';
   const shown = value === null ? '' : key === 'restAngle' ? String(value) : inch(value);
   return `<div class="dimrow" data-v2-dim-block="${esc(blockName)}" data-v2-dim-key="${esc(key)}" data-positive="${positive ? '1' : '0'}">
-    <label class="q"><span>${esc(name)} ${sourceTag(measure)}</span>
+    <label class="q"><span>${esc(name)} <span class="src-tag" data-src-tag>${esc(tagSource)}</span></span>
       <div class="dimctl">
         <input class="inp" data-v2-dim-value value="${esc(shown)}" autocomplete="off" aria-label="${esc(name)} value">
         <select class="inp srcsel" data-v2-dim-source aria-label="${esc(name)} source">${sourceOptions(source)}</select>
@@ -236,20 +248,19 @@ function v2DimRow(part, blockName, key, name, positive) {
 }
 
 function drawPanelV2(p) {
-  const placement = isObject(p.placement) ? p.placement : null;
+  const placement = isObject(p.placement) ? p.placement : {};
   let html = `<div class="group"><h2>${esc(label(p))}</h2>`;
-  if (placement) {
-    html += '<h3 class="sub">Placement</h3><div class="fields">';
-    for (const [key, name] of [['x', 'From left'], ['y', 'From bottom'], ['rotation', 'Rotation (degrees)']]) {
-      const measure = placement[key];
-      const value = measureValue(measure);
-      const shown = value === null ? '' : key === 'rotation' ? String(value) : inch(value);
-      html += `<label class="q"><span>${name} ${sourceTag(measure)}</span><input class="inp" data-v2-placement="${key}" value="${esc(shown)}" autocomplete="off"></label>`;
-    }
-    html += '</div>';
-  } else {
-    html += '<p class="hint v2-unplaced" data-v2-no-placement>Not on the board: this part has no placement and is listed here instead of being drawn at 0,0.</p>';
+  if (!isObject(p.placement) || v2PositionUnknown(p)) {
+    html += '<p class="hint v2-unplaced" data-v2-no-placement>Position unknown: enter a position below to place this part on the board.</p>';
   }
+  html += '<h3 class="sub">Placement</h3><div class="fields">';
+  for (const [key, name] of [['x', 'From left'], ['y', 'From bottom'], ['rotation', 'Rotation (degrees)']]) {
+    const measure = placement[key];
+    const value = measureValue(measure);
+    const shown = value === null ? '' : key === 'rotation' ? String(value) : inch(value);
+    html += `<label class="q"><span>${name} ${sourceTag(measure)}</span><input class="inp" data-v2-placement="${key}" value="${esc(shown)}" autocomplete="off"></label>`;
+  }
+  html += '</div>';
 
   const resolved = resolvePart(machine, p);
   const footprint = resolved && isObject(resolved.footprint) ? resolved.footprint : null;
@@ -304,16 +315,22 @@ function drawTableV2(m) {
   const widthSource = rect ? sourceTag(widthMeasure) : `<span class="src-tag" data-src-tag>${esc(polygonAxisSource(outline, 'x'))}</span>`;
   const lengthSource = rect ? sourceTag(lengthMeasure) : `<span class="src-tag" data-src-tag>${esc(polygonAxisSource(outline, 'y'))}</span>`;
   const thickness = isObject(m.board) && isObject(m.board.thickness) ? m.board.thickness : null;
-  const tSource = v2SourceFor(thickness);
-  const tValue = measureValue(thickness);
-  const tReference = isObject(thickness) && typeof thickness.reference === 'string' ? thickness.reference : '';
+  const tPendingK = pendingKey('board', 'thickness');
+  const tUnknown = measureValue(thickness) === null;
+  const tPendingSource = pendingSources.get(tPendingK);
+  const tSource = tUnknown ? (tPendingSource || 'placeholder') : v2SourceFor(thickness);
+  const tValue = tUnknown ? null : measureValue(thickness);
+  const tReference = tUnknown
+    ? (pendingReferences.get(tPendingK) || '')
+    : (isObject(thickness) && typeof thickness.reference === 'string' ? thickness.reference : '');
+  const tTag = tUnknown ? (tPendingSource || 'unknown') : sourceOf(thickness);
   const needTRef = tSource === 'datasheet' || tSource === 'measured';
   const sw = switchListProject(m);
   const active = new Set(m.initialState?.activeSwitches ?? []);
   $('tableFields').innerHTML = '<div class="group"><h3>Playfield</h3><div class="fields">'
     + `<label class="q"><span>Width ${widthSource}</span><input class="inp" data-table="width" value="${esc(widthValue !== null ? inch(widthValue) : '')}" autocomplete="off"></label>`
     + `<label class="q"><span>Length ${lengthSource}</span><input class="inp" data-table="length" value="${esc(lengthValue !== null ? inch(lengthValue) : '')}" autocomplete="off"></label>`
-    + `<label class="q"><span>Thickness ${sourceTag(thickness)}</span><input class="inp" data-v2-thickness-value value="${esc(tValue !== null ? inch(tValue) : '')}" autocomplete="off" aria-label="Thickness value"></label>`
+    + `<label class="q"><span>Thickness <span class="src-tag" data-src-tag>${esc(tTag)}</span></span><input class="inp" data-v2-thickness-value value="${esc(tValue !== null ? inch(tValue) : '')}" autocomplete="off" aria-label="Thickness value"></label>`
     + `<label class="q"><span>Thickness source</span><div class="dimctl"><select class="inp srcsel" data-v2-thickness-source aria-label="Thickness source">${sourceOptions(tSource)}</select></div></label>`
     + `<label class="q refrow" ${needTRef ? '' : 'hidden'}><span>Thickness reference</span><input class="inp" data-v2-thickness-ref value="${esc(tReference)}" placeholder="Required for datasheet or measured" autocomplete="off" aria-label="Thickness reference"></label>`
     + '</div><p class="hint">Board size edits use source design. Thickness and part dimensions use the source picker; datasheet and measured need a reference.</p></div>'
@@ -362,8 +379,6 @@ function drawBench() {
 // ---------------- actions ----------------
 function render() {
   if (document.activeElement !== $('name')) $('name').value = machine.name;
-  const upgradeBtn = $('upgrade');
-  if (upgradeBtn) upgradeBtn.hidden = isV2Machine();
   $('add').disabled = testing || (isV2Machine() && !v2BumperProfileId());
   $('undo').disabled = testing || !undo.length; $('redo').disabled = testing || !redo.length;
   drawSheet(); drawParts(); drawPanel(); drawTable(); drawSelInfo(); syncTabs(); drawSummary(); drawChecks(); updateTools(); store();
@@ -406,18 +421,52 @@ function addBumper() {
     if (!profileId) { toast('This table has no usable bumper profile to add'); return; }
     const dims = boardDims();
     let i = 1; while (machine.parts.some((p) => p.id === `bumper_${i}`)) i++;
-    snapshot();
-    const x = Math.round(clamp(dims.width / 2, 0, dims.width) * 8) / 8;
-    const y = Math.round(clamp(dims.length / 2, 0, dims.length) * 8) / 8;
-    machine.parts.push({
-      id: `bumper_${i}`, type: 'bumper', profile: profileId,
-      placement: { x: designMeasure(x), y: designMeasure(y), rotation: designMeasure(0), face: 'top', mirror: false },
+    const id = `bumper_${i}`;
+    let r = `${id}_score`; while (machine.rules.some((x) => x.id === r)) r += '_2';
+    const candidate = {
+      id, type: 'bumper', profile: profileId,
+      placement: { x: designMeasure(0), y: designMeasure(0), rotation: designMeasure(0), face: 'top', mirror: false },
       switch: freeChannelNumber(['switch', 'switches']), coil: freeChannelNumber(['coil', 'mainCoil', 'holdCoil']),
       light: freeChannelNumber(['light']), pulseMs: 20,
-    });
-    let r = `bumper_${i}_score`; while (machine.rules.some((x) => x.id === r)) r += '_2';
-    machine.rules.push({ id: r, when: `bumper_${i}`, addScore: 100 });
-    selected = `bumper_${i}`; render();
+    };
+    const rule = { id: r, when: id, addScore: 100 };
+    const bounds = footprintOffsetBounds(machine, candidate);
+    const minX = bounds ? -bounds.minX : 0;
+    const maxX = bounds ? dims.width - bounds.maxX : dims.width;
+    const minY = bounds ? -bounds.minY : 0;
+    const maxY = bounds ? dims.length - bounds.maxY : dims.length;
+    const baseline = new Set(validateProject(machine).warnings);
+    const findSpot = (step) => {
+      if (maxX < minX || maxY < minY) return null;
+      const axis = (min, max, center) => {
+        const values = [];
+        for (let v = min; v <= max + 1e-9; v += step) values.push(Math.round(v * 8) / 8);
+        values.push(Math.round(max * 8) / 8);
+        return [...new Set(values)].sort((a, b) => Math.abs(a - center) - Math.abs(b - center));
+      };
+      const xs = axis(minX, maxX, dims.width / 2);
+      const ys = axis(minY, maxY, dims.length / 2);
+      for (const y of ys) {
+        for (const x of xs) {
+          candidate.placement.x = designMeasure(x);
+          candidate.placement.y = designMeasure(y);
+          machine.parts.push(candidate); machine.rules.push(rule);
+          let result;
+          try { result = validateProject(machine); }
+          finally { machine.parts.pop(); machine.rules.pop(); }
+          if (result.errors.length === 0 && result.warnings.every((w) => baseline.has(w))) return { x, y };
+        }
+      }
+      return null;
+    };
+    const spot = findSpot(1) || findSpot(0.5);
+    if (!spot) { toast('There is no clear spot for a new bumper on this table', 4000); return; }
+    candidate.placement.x = designMeasure(spot.x);
+    candidate.placement.y = designMeasure(spot.y);
+    snapshot();
+    machine.parts.push(candidate);
+    machine.rules.push(rule);
+    selected = id; render();
     return;
   }
   const free = (keys) => {
@@ -451,6 +500,7 @@ function saveFile() {
   toast('Machine file downloaded');
 }
 function upgradeV2() {
+  if (testing) { toast('Switch to Design mode first'); return; }
   if (isV2Machine()) return;
   if (validateProject(machine).errors.length) { toast('Fix the errors under Checks before upgrading'); return; }
   const api = openDialog({
@@ -482,6 +532,7 @@ function upgradeV2() {
     snapshot();
     machine = upgraded;
     selected = null; baseView = null; view = null; viewKey = '';
+    pendingSources.clear(); pendingReferences.clear();
     api.close();
     render();
     toast('Upgraded to project format v2; v1 backup downloaded');
@@ -489,26 +540,30 @@ function upgradeV2() {
 }
 
 async function openFile() {
+  if (testing) { toast('Switch to Design mode first'); return; }
   const f = await pickFile('.json');
   if (!f) return;
   try {
     const m = JSON.parse(f.text), { errors } = validateProject(m);
     if (errors.length) throw new Error(errors[0]);
     m.name = String(m.name ?? 'Untitled');
-    snapshot(); machine = m; selected = null; baseView = null; view = null; viewKey = ''; render();
+    snapshot(); machine = m; selected = null; baseView = null; view = null; viewKey = '';
+    pendingSources.clear(); pendingReferences.clear(); render();
     toast('Machine opened');
   } catch (err) { toast(`Could not open that file: ${err.message}`, 5000); }
 }
 const starter = async (version = 1) => {
-  const file = version === 2 ? '../docs/examples/tiny-table-v2.json' : '../projects/tiny-table.json';
-  return (await fetch(new URL(file, import.meta.url))).json();
+  const source = await (await fetch(new URL('../projects/tiny-table.json', import.meta.url))).json();
+  return version === 2 ? migrateV1(source) : source;
 };
 async function startOver() {
+  if (testing) { toast('Switch to Design mode first'); return; }
   if (!await confirmBox('Go back to the starter table? You can undo this.', { ok: 'Start over' })) return;
   const version = isV2Machine() ? 2 : 1;
   snapshot();
   machine = await starter(version);
-  selected = null; baseView = null; view = null; viewKey = ''; render();
+  selected = null; baseView = null; view = null; viewKey = '';
+  pendingSources.clear(); pendingReferences.clear(); render();
 }
 function exportZip() {
   if (validateProject(machine).errors.length) { toast('Fix the errors under Checks first'); return; }
@@ -525,11 +580,11 @@ function exportZip() {
 // ---------------- menus & dialogs ----------------
 const MENUS = [
   { name: 'File', items: [
-    ['Open…', openFile, 'open'],
+    ['Open…', openFile, 'open', null, null, () => testing],
     ['Save file', saveFile, 'save', 'Ctrl+S'],
-    ['Upgrade to v2…', upgradeV2, 'up', null, null, () => isV2Machine(), () => isV2Machine()],
+    ['Upgrade to v2…', upgradeV2, 'up', null, null, () => isV2Machine() || testing, () => isV2Machine()],
     '-',
-    ['Start over', startOver, 'file'],
+    ['Start over', startOver, 'file', null, null, () => testing],
     ['Export to MPF', exportZip, 'down'],
   ] },
   { name: 'Edit', items: [
@@ -645,7 +700,9 @@ function openGuide() {
 }
 
 function setV2Placement(part, key, value) {
-  if (!isObject(part.placement)) return false;
+  if (!isObject(part.placement)) {
+    part.placement = { x: null, y: null, rotation: null, face: 'top', mirror: false };
+  }
   part.placement[key] = designMeasure(value);
   return true;
 }
@@ -668,9 +725,30 @@ function updateV2PartDimension(part, blockName, path, mutate) {
   const key = parts[parts.length - 1];
   const current = isObject(parent[key]) ? { ...parent[key] } : { value: null, source: 'placeholder' };
   mutate(current);
+  delete current.note;
   if (current.source !== 'datasheet' && current.source !== 'measured') delete current.reference;
   else if (typeof current.reference !== 'string') current.reference = '';
   parent[key] = current;
+  part.overrides = { ...(isObject(part.overrides) ? part.overrides : {}), [blockName]: block };
+  return true;
+}
+
+function clearV2PartDimension(part, blockName, path) {
+  const profiles = machine && machine.catalog ? machine.catalog.profiles : null;
+  if (!isObject(profiles) || typeof part.profile !== 'string' || !hasOwn(profiles, part.profile)) return false;
+  const profile = profiles[part.profile];
+  if (!isObject(profile)) return false;
+  const resolved = resolveProfile(profile, isObject(part.overrides) ? part.overrides : {});
+  if (!resolved || !isObject(resolved[blockName])) return false;
+  const block = deepClone(resolved[blockName]);
+  const parts = String(path).split('.');
+  let parent = block;
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    if (parent === null || typeof parent !== 'object') return false;
+    parent = parent[parts[i]];
+  }
+  if (parent === null || typeof parent !== 'object') return false;
+  parent[parts[parts.length - 1]] = null;
   part.overrides = { ...(isObject(part.overrides) ? part.overrides : {}), [blockName]: block };
   return true;
 }
@@ -679,6 +757,7 @@ function updateV2Thickness(mutate) {
   if (!isObject(machine.board)) return false;
   const current = isObject(machine.board.thickness) ? { ...machine.board.thickness } : { value: null, source: 'placeholder' };
   mutate(current);
+  delete current.note;
   if (current.source !== 'datasheet' && current.source !== 'measured') delete current.reference;
   else if (typeof current.reference !== 'string') current.reference = '';
   machine.board.thickness = current;
@@ -721,7 +800,6 @@ $('appVersion').onclick = openChangelog;
 $('bStart').onclick = () => benchDo({ do: 'start' });
 $('bPlunge').onclick = () => benchDo({ do: 'plunge' });
 $('bDrain').onclick = () => benchDo({ do: 'drain' });
-if ($('upgrade')) $('upgrade').onclick = upgradeV2;
 $('bReset').onclick = resetBench;
 $('hits').addEventListener('click', (e) => { const b = e.target.closest('[data-hit]'); if (b) benchDo({ do: 'hit', part: b.dataset.hit }); });
 
@@ -743,30 +821,66 @@ panel.addEventListener('change', (e) => {
     if (dimRow) {
       const block = dimRow.dataset.v2DimBlock;
       const key = dimRow.dataset.v2DimKey;
+      const pendingK = pendingKey('part', p.id, block, key);
+      const currentMeasure = measureAtPath(v2DimBlock(p, block), key);
+      const hasValue = isObject(currentMeasure) && measureValue(currentMeasure) !== null;
       if (e.target.matches('[data-v2-dim-value]')) {
         const raw = e.target.value.trim();
-        const v = key === 'restAngle' ? (raw === '' ? NaN : Number(raw)) : parseLen(e.target.value);
+        if (raw === '') {
+          snapshot();
+          pendingSources.delete(pendingK); pendingReferences.delete(pendingK);
+          if (!clearV2PartDimension(p, block, key)) { toast('Could not clear that dimension'); render(); return; }
+          render();
+          return;
+        }
+        const v = key === 'restAngle' ? Number(raw) : parseLen(e.target.value);
         if (!Number.isFinite(v)) { toast(key === 'restAngle' ? 'Enter a number of degrees' : 'Enter a length like 1\'-6 1/2"'); render(); return; }
         if (dimRow.dataset.positive === '1' && v <= 0) { toast('Must be more than zero'); render(); return; }
+        const pendingSource = pendingSources.get(pendingK);
+        const pendingReference = pendingReferences.get(pendingK);
         snapshot();
-        if (!updateV2PartDimension(p, block, key, (m) => { m.value = v; if (!MEASURE_SOURCES.includes(m.source)) m.source = 'placeholder'; })) {
+        if (!updateV2PartDimension(p, block, key, (m) => {
+          m.value = v;
+          if (!MEASURE_SOURCES.includes(m.source)) m.source = pendingSource || 'placeholder';
+          if (!hasValue) {
+            if (pendingSource) m.source = pendingSource;
+            if (pendingSource === 'datasheet' || pendingSource === 'measured') m.reference = pendingReference || '';
+          } else if (m.source === 'datasheet' || m.source === 'measured') {
+            delete m.reference;
+          }
+        })) {
           toast('Could not edit that dimension'); render(); return;
         }
+        pendingSources.delete(pendingK); pendingReferences.delete(pendingK);
         render();
         return;
       }
       if (e.target.matches('[data-v2-dim-source]')) {
         const source = e.target.value;
         if (!MEASURE_SOURCES.includes(source)) return;
-        snapshot();
-        if (!updateV2PartDimension(p, block, key, (m) => { m.source = source; })) { toast('Could not edit that source'); render(); return; }
+        if (hasValue) {
+          snapshot();
+          pendingSources.delete(pendingK); pendingReferences.delete(pendingK);
+          if (!updateV2PartDimension(p, block, key, (m) => { m.source = source; })) { toast('Could not edit that source'); render(); return; }
+          render();
+          return;
+        }
+        pendingSources.set(pendingK, source);
+        if (source === 'datasheet' || source === 'measured') {
+          if (!pendingReferences.has(pendingK)) pendingReferences.set(pendingK, '');
+        } else pendingReferences.delete(pendingK);
         render();
         return;
       }
       if (e.target.matches('[data-v2-dim-ref]')) {
         const ref = e.target.value.trim();
-        snapshot();
-        if (!updateV2PartDimension(p, block, key, (m) => { m.reference = ref; })) { toast('Could not edit that reference'); render(); return; }
+        if (hasValue) {
+          snapshot();
+          if (!updateV2PartDimension(p, block, key, (m) => { m.reference = ref; })) { toast('Could not edit that reference'); render(); return; }
+          render();
+          return;
+        }
+        pendingReferences.set(pendingK, ref);
         render();
         return;
       }
@@ -785,26 +899,67 @@ panel.addEventListener('change', (e) => {
 panel.addEventListener('click', (e) => { if (e.target.closest('#remove')) removeSelected(); });
 $('tableFields').addEventListener('change', (e) => {
   if (isV2Machine()) {
+    const tK = pendingKey('board', 'thickness');
     if (e.target.matches('[data-v2-thickness-value]')) {
+      const raw = e.target.value.trim();
+      if (raw === '') {
+        snapshot();
+        if (isObject(machine.board)) machine.board.thickness = null;
+        pendingSources.delete(tK); pendingReferences.delete(tK);
+        render();
+        return;
+      }
       const v = parseLen(e.target.value);
       if (!Number.isFinite(v) || v <= 0) { toast('Enter a positive thickness like 1/2"'); render(); return; }
+      const current = isObject(machine.board) && isObject(machine.board.thickness) ? machine.board.thickness : null;
+      const hasValue = measureValue(current) !== null;
+      const pendingSource = pendingSources.get(tK);
+      const pendingReference = pendingReferences.get(tK);
       snapshot();
-      updateV2Thickness((m) => { m.value = v; if (!MEASURE_SOURCES.includes(m.source)) m.source = 'placeholder'; });
+      updateV2Thickness((m) => {
+        m.value = v;
+        if (!MEASURE_SOURCES.includes(m.source)) m.source = pendingSource || 'placeholder';
+        if (!hasValue) {
+          if (pendingSource) m.source = pendingSource;
+          if (pendingSource === 'datasheet' || pendingSource === 'measured') m.reference = pendingReference || '';
+        } else if (m.source === 'datasheet' || m.source === 'measured') {
+          delete m.reference;
+        }
+      });
+      pendingSources.delete(tK); pendingReferences.delete(tK);
       render();
       return;
     }
     if (e.target.matches('[data-v2-thickness-source]')) {
       const source = e.target.value;
       if (!MEASURE_SOURCES.includes(source)) return;
-      snapshot();
-      updateV2Thickness((m) => { m.source = source; });
+      const current = isObject(machine.board) && isObject(machine.board.thickness) ? machine.board.thickness : null;
+      const hasValue = measureValue(current) !== null;
+      if (hasValue) {
+        snapshot();
+        pendingSources.delete(tK); pendingReferences.delete(tK);
+        updateV2Thickness((m) => { m.source = source; });
+        render();
+        return;
+      }
+      pendingSources.set(tK, source);
+      if (source === 'datasheet' || source === 'measured') {
+        if (!pendingReferences.has(tK)) pendingReferences.set(tK, '');
+      } else pendingReferences.delete(tK);
       render();
       return;
     }
     if (e.target.matches('[data-v2-thickness-ref]')) {
       const ref = e.target.value.trim();
-      snapshot();
-      updateV2Thickness((m) => { m.reference = ref; });
+      const current = isObject(machine.board) && isObject(machine.board.thickness) ? machine.board.thickness : null;
+      const hasValue = measureValue(current) !== null;
+      if (hasValue) {
+        snapshot();
+        updateV2Thickness((m) => { m.reference = ref; });
+        render();
+        return;
+      }
+      pendingReferences.set(tK, ref);
       render();
       return;
     }
@@ -952,8 +1107,17 @@ sheet.addEventListener('pointermove', (e) => {
   if (isV2Machine()) {
     if (!isObject(p.placement)) return;
     const dims = boardDims();
-    const x = clamp(snap(at.x + drag.dx), 0, dims.width);
-    const y = clamp(snap(at.y + drag.dy), 0, dims.length);
+    let x = snap(at.x + drag.dx);
+    let y = snap(at.y + drag.dy);
+    const bounds = footprintOffsetBounds(machine, p);
+    const clampRange = (v, min, max) => (max < min ? (min + max) / 2 : clamp(v, min, max));
+    if (bounds) {
+      x = clampRange(x, -bounds.minX, dims.width - bounds.maxX);
+      y = clampRange(y, -bounds.minY, dims.length - bounds.maxY);
+    } else {
+      x = clamp(x, 0, dims.width);
+      y = clamp(y, 0, dims.length);
+    }
     const oldX = measureValue(p.placement.x);
     const oldY = measureValue(p.placement.y);
     if (x === oldX && y === oldY && sourceOf(p.placement.x) === 'design' && sourceOf(p.placement.y) === 'design') return;
@@ -1037,10 +1201,12 @@ function isDrawable(m) {
 function isDrawableV2(m) {
   if (!m || typeof m !== 'object' || Array.isArray(m)) return false;
   if (!isObject(m.board) || !Array.isArray(m.parts) || !Array.isArray(m.rules) || !isObject(m.game)) return false;
+  if (m.rules.some((r) => !r || typeof r !== 'object' || Array.isArray(r))) return false;
   if (!isObject(m.catalog) || !isObject(m.catalog.profiles)) return false;
   if (!isObject(m.initialState) || !Array.isArray(m.initialState.activeSwitches)) return false;
   const dims = boardExtents(m.board);
   if (!dims || !finiteNum(dims.width) || !finiteNum(dims.length) || dims.width <= 0 || dims.length <= 0) return false;
+  if (dims.width > MAX_PLAYFIELD_IN || dims.length > MAX_PLAYFIELD_IN) return false;
   for (const p of m.parts) {
     if (!p || typeof p !== 'object' || Array.isArray(p) || typeof p.id !== 'string' || typeof p.type !== 'string') return false;
     if (p.placement !== undefined && p.placement !== null && !isObject(p.placement)) return false;

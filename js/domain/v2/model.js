@@ -6,6 +6,7 @@ export function switchListV2(m) {
     if (p.type === 'plunger') return [{ id: `${p.id}_lane`, number: p.switch }];
     if (p.type === 'trough') return Array.isArray(p.switches) ? p.switches.map((number, i) => ({ id: `${p.id}_${i + 1}`, number })) : [];
     if (p.type === 'slingshot') return [{ id: `${p.id}_switch`, number: p.switch }];
+    if (p.type === 'target' || p.type === 'rollover') return [{ id: p.id, number: p.switch, tags: 'playfield_active' }];
     return [{ id: p.id, number: p.switch, tags: p.tag }];
   });
 }

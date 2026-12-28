@@ -84,22 +84,68 @@ class TestSlingshotTargetLaneV2(MpfGameTestCase):
         super().setUp()
         self.advance_time_and_run(10)
 
-    def test_v2_slingshot_mapping_boots(self):
-        self.assertIn("s_slingshot_left_switch", self.machine.switches)
-        self.assertIn("c_slingshot_left", self.machine.coils)
+    def _start_ball(self):
+        self.hit_and_release_switch("s_start")
+        self.advance_time_and_run(10)
+        self.release_switch_and_run("s_plunger_lane", 0)
+        self.advance_time_and_run(10)
+
+    def _drain_trough(self):
+        empty = [name for name in ("s_trough_1", "s_trough_2", "s_trough_3")
+                 if not self.machine.switch_controller.is_active(self.machine.switches[name])]
+        self.assertTrue(empty)
+        self.hit_switch_and_run(empty[0], 0)
+        self.advance_time_and_run(10)
+
+    def test_target_and_rollover_have_playfield_active_tag_and_hits_register(self):
+        for name in ("s_target_left", "s_target_right", "s_rollover_lane"):
+            self.assertIn("playfield_active", self.machine.switches[name].tags)
+        self._start_ball()
+        self.assertIsNotNone(self.machine.game)
+        self.assertEqual(1, self.machine.game.player.ball)
+        hits = []
+        def target_handler(**kwargs):
+            hits.append("target")
+        def rollover_handler(**kwargs):
+            hits.append("rollover")
+        self.machine.events.add_handler("s_target_left_active", target_handler)
+        self.machine.events.add_handler("s_rollover_lane_active", rollover_handler)
+        self.hit_switch_and_run("s_target_left", 0.01)
+        self.assertTrue(self.machine.switch_controller.is_active(self.machine.switches["s_target_left"]))
+        self.release_switch_and_run("s_target_left", 0.01)
+        self.hit_switch_and_run("s_rollover_lane", 0.01)
+        self.assertTrue(self.machine.switch_controller.is_active(self.machine.switches["s_rollover_lane"]))
+        self.release_switch_and_run("s_rollover_lane", 0.01)
+        self.assertEqual(["target", "rollover"], hits)
+
+    def test_slingshot_coils_are_live_only_during_a_ball(self):
+        left = self.machine.autofire_coils["a_slingshot_left"]
+        right = self.machine.autofire_coils["a_slingshot_right"]
+        self.assertFalse(left._enabled)
+        self.assertFalse(right._enabled)
+        self.assertEqual(0, len(self.machine.default_platform.rules))
         self.hit_and_release_switch("s_slingshot_left_switch")
-        self.advance_time_and_run(0.2)
-
-    def test_v2_target_mapping_boots(self):
-        self.assertIn("s_target_left", self.machine.switches)
-        self.hit_and_release_switch("s_target_left")
-        self.advance_time_and_run(0.2)
-
-    def test_v2_rollover_mapping_boots(self):
-        self.assertIn("s_rollover_lane", self.machine.switches)
-        self.assertIn("l_rollover_lane", self.machine.lights)
-        self.hit_and_release_switch("s_rollover_lane")
-        self.advance_time_and_run(0.2)
+        self.advance_time_and_run(0.05)
+        self.assertEqual(0, len(self.machine.default_platform.rules))
+        self._start_ball()
+        self.assertIsNotNone(self.machine.game)
+        self.assertEqual(1, self.machine.game.player.ball)
+        self.assertTrue(left._enabled)
+        self.assertTrue(right._enabled)
+        self.assertGreater(len(self.machine.default_platform.rules), 0)
+        self.assertIsNotNone(left._rule)
+        self.hit_and_release_switch("s_slingshot_left_switch")
+        self.advance_time_and_run(0.05)
+        self.assertIn("c_slingshot_left", self.machine.coils)
+        for ball in range(1, 4):
+            self._drain_trough()
+            if ball < 3:
+                self.release_switch_and_run("s_plunger_lane", 0)
+                self.advance_time_and_run(10)
+        self.assertIsNone(self.machine.game)
+        self.assertEqual(0, len(self.machine.default_platform.rules))
+        self.assertFalse(left._enabled)
+        self.assertFalse(right._enabled)
 
 
 if __name__ == "__main__":

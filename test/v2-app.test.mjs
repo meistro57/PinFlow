@@ -28,9 +28,13 @@ test('project validation and switch lists choose by format version', () => {
 
 test('v2 derived switch ids cover slingshots, targets and rollovers', () => {
   const v2 = readJson('docs/examples/slingshot-target-lane-v2.json');
-  const ids = switchListProject(v2).map((s) => s.id);
+  const list = switchListProject(v2);
+  const ids = list.map((s) => s.id);
   for (const id of ['slingshot_left_switch', 'slingshot_right_switch', 'target_left', 'target_right', 'rollover_lane', 'left_flipper', 'plunger_lane', 'trough_1', 'trough_2', 'trough_3']) {
     assert.ok(ids.includes(id), `${id} missing from ${JSON.stringify(ids)}`);
+  }
+  for (const id of ['target_left', 'target_right', 'rollover_lane']) {
+    assert.equal(list.find((s) => s.id === id).tags, 'playfield_active');
   }
 });
 
@@ -80,8 +84,8 @@ test('v2 example exports slingshots, targets and rollovers through the app table
   assert.match(config, /s_slingshot_left_switch:\n {4}number: 11/);
   assert.match(config, /c_slingshot_left:\n {4}number: 11\n {4}default_pulse_ms: 20/);
   assert.match(config, /a_slingshot_left:\n {4}coil: c_slingshot_left\n {4}switch: s_slingshot_left_switch/);
-  assert.match(config, /s_target_left:\n {4}number: 13/);
-  assert.match(config, /s_rollover_lane:\n {4}number: 15/);
+  assert.match(config, /s_target_left:\n {4}number: 13\n {4}tags: playfield_active/);
+  assert.match(config, /s_rollover_lane:\n {4}number: 15\n {4}tags: playfield_active/);
   assert.match(config, /l_rollover_lane:\n {4}number: 2\n {4}subtype: matrix/);
 });
 
@@ -92,14 +96,18 @@ test('v2 drawing draws every placed part, labels unknown geometry unverified, an
   const unplaced = m.parts.filter((p) => !p.placement).map((p) => p.id);
   for (const id of placed) assert.ok(svg.includes(`data-id="${id}"`), `${id} must be drawn`);
   for (const id of unplaced) assert.ok(!svg.includes(`data-id="${id}"`), `${id} must not be drawn at 0,0`);
-  assert.match(svg, /unverified/);
+  assert.match(svg, /7 parts unverified/);
+  assert.doesNotMatch(svg, />unverified</);
   assert.match(svg, /stroke-dasharray="7 4"/);
+  assert.match(svg, /fill="#fff1c9"/);
+  assert.match(svg, /S10 C10/);
+  assert.doesNotMatch(svg, /data-id="start"/);
 
   const unknown = clone(m);
   unknown.catalog.profiles.legacy_bumper_v1.footprint = null;
   svg = drawSvg(unknown);
   assert.ok(svg.includes('data-id="bumper_1"'), 'part with unknown geometry must still draw');
-  assert.match(svg, /data-id="bumper_1"[\s\S]*?unverified/);
+  assert.match(svg, /7 parts unverified/);
 });
 
 test('unsupported v2 parts block export and are named', () => {
@@ -118,4 +126,20 @@ test('unsupported v2 parts block export and are named', () => {
   unknown.catalog.profiles.rollover_lane_standard.type = 'saucer';
   unknown.parts.find((p) => p.id === 'rollover_lane').type = 'saucer';
   assert.throws(() => exportMpf(unknown), /MPF export blocked: rollover_lane \(saucer, profile rollover_lane_standard\): MPF export for type "saucer" is not enabled in this build/);
+});
+
+test('v2 drawing keeps colors, labels, shooter lane and drain label, without per-part unverified text', () => {
+  const project = readJson('docs/examples/slingshot-target-lane-v2.json');
+  const verified = clone(project);
+  const diameter = verified.catalog.profiles.bumper_standard_3in.footprint.diameter;
+  diameter.source = 'design';
+  delete diameter.reference;
+  assert.match(drawSvg(verified), /fill="#f5b72e"/, 'verified bumper color');
+  const svg = drawSvg(project);
+  assert.match(svg, /fill="#fff1c9"/, 'unverified bumper uses light fill');
+  assert.match(svg, /S10 C10/, 'bumper switch and coil numbers');
+  assert.match(svg, /Drain to trough/, 'drain label');
+  assert.match(svg, /stroke-width="2" stroke-linecap="round" class="part-shape"|stroke="#2b2418" stroke-width="2"/, 'shooter lane line present');
+  assert.match(svg, /8 parts unverified/);
+  assert.doesNotMatch(svg, />unverified</);
 });

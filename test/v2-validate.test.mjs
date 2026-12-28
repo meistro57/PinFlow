@@ -266,3 +266,19 @@ bad('narrow polygon notch catches a cutout edge without sampling', (p) => {
   };
   p.catalog.profiles.slingshot_standard.mounting.cutouts[0].id = 'arm_slot';
 }, /slingshot_left: cutout "arm_slot" is outside the board outline/);
+
+test('polygon board flags a part origin outside the outline even when footprint is unknown', () => {
+  const project = base();
+  project.board.outline = {
+    kind: 'polygon',
+    points: [{ x: M(0), y: M(0) }, { x: M(120), y: M(0) }, { x: M(0), y: M(120) }],
+  };
+  const profile = project.catalog.profiles.bumper_standard_3in;
+  profile.footprint = null;
+  profile.mounting = null;
+  const part = project.parts.find((x) => x.id === 'bumper_1');
+  part.placement.x.value = 100;
+  part.placement.y.value = 70;
+  const result = validateV2(project);
+  assert.ok(result.errors.some((e) => /bumper_1: origin is outside the board outline/.test(e)), JSON.stringify(result.errors));
+});
